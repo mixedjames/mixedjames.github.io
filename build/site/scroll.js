@@ -67,6 +67,14 @@ const STYLE = "data-word-style";
 // Marks an element this runtime pins. site.css styles it.
 const PINNED = "data-page-pin";
 
+// Marks a drop zone: the empty space a pin settles into when its range ends. site.css styles it.
+const DROP = "data-page-drop";
+
+// With ?scrolldebug, marks the whole page, so site.css can outline drop zones.
+if (DEBUG) {
+  document.documentElement.setAttribute("data-page-debug", "");
+}
+
 // Writes to the console with a prefix, so messages from the runtime are easy to spot.
 const console_ = {
   log: (...args) => console.log("[Page]", ...args),
@@ -187,19 +195,10 @@ function parseEnd(who, which, value, anchored) {
     );
     return null;
   } else {
-    const members = membersOf(value.anchor);
-    if (members.length !== 1) {
-      const found =
-        members.length === 0
-          ? "found nothing"
-          : `found ${members.length} elements (${members.map((m) => m.label).join(", ")}); ` +
-            `narrow it with Section()`;
-      console_.error(
-        `${who}: the ${which} anchor must be one element, but ${found}, so it never fires`
-      );
+    member = single(who, `the ${which} anchor`, value.anchor, "it never fires");
+    if (!member) {
       return null;
     }
-    member = members[0];
   }
 
   let text = value.edges ?? DEFAULT_EDGES[which];
@@ -213,6 +212,123 @@ function parseEnd(who, which, value, anchored) {
     edges = parseEdges(text);
   }
   return { member, edges, text };
+}
+
+// Returns the one member a lookup found, or null with an error if it found none or several.
+// what names the lookup in the message, and outcome says what happens instead.
+function single(who, what, collection, outcome) {
+  const members = membersOf(collection);
+  if (members.length === 1) {
+    return members[0];
+  }
+  const found =
+    members.length === 0
+      ? "found nothing"
+      : `found ${members.length} elements (${members.map((m) => m.label).join(", ")}); ` +
+        `narrow it with Section()`;
+  console_.error(`${who}: ${what} must be one element, but ${found}, so ${outcome}`);
+  return null;
+}
+
+// Drop zones
+
+const DROP_PLACES = ["before", "after"];
+
+// Reads where a pin's drop zone goes: { before: lookup } or { after: lookup }. Returns
+// { place, member }, or null if it can't be used.
+function parseDrop(who, value) {
+  const example = `such as { after: Page.Section("Kidney Scene") }`;
+  if (value === null || typeof value !== "object" || value instanceof Collection) {
+    console_.error(
+      `${who}: drop takes { before: lookup } or { after: lookup }, ${example}, ` +
+        `so nothing is pinned`
+    );
+    return null;
+  }
+  for (const key of Object.keys(value)) {
+    if (!DROP_PLACES.includes(key)) {
+      console_.warn(`${who}: unknown option ${JSON.stringify(key)} in drop, ignored`);
+    }
+  }
+  const places = DROP_PLACES.filter((place) => value[place] !== undefined);
+  if (places.length !== 1) {
+    console_.error(
+      `${who}: drop takes either before or after, ${example}, so nothing is pinned`
+    );
+    return null;
+  }
+  const place = places[0];
+  if (!(value[place] instanceof Collection)) {
+    console_.error(
+      `${who}: drop ${place} must be a lookup, such as Page.Element("Key Point"), ` +
+        `so nothing is pinned`
+    );
+    return null;
+  }
+  const member = single(who, `drop ${place}`, value[place], "nothing is pinned");
+  if (!member) {
+    return null;
+  }
+  if (member.node.localName === "span") {
+    console_.error(
+      `${who}: ${member.label} is a character style, inside a line of text, so a drop zone ` +
+        `can't go ${place} it, and nothing is pinned. Use a paragraph style or a section`
+    );
+    return null;
+  }
+  return { place, member };
+}
+
+// The empty space a pin settles into when its range ends, so that it never covers the
+// content after it. It is a block as tall as the pin, with the same margins, placed just
+// before or after an element or section. The pin's range ends when the drop zone reaches the
+// pin, wherever the pin is held, so the pin lands exactly in it.
+class DropZone {
+  #pin;
+  #node;
+
+  // pin is the pinned element's node. place is "before" or "after", and member is the element
+  // or section it is placed next to.
+  constructor(pin, place, member) {
+    this.#pin = pin;
+    this.#node = document.createElement("div");
+    this.#node.setAttribute(DROP, "");
+    this.#node.setAttribute("aria-hidden", "true");
+    // Element.before() and Element.after() insert next to the member.
+    member.node[place](this.#node);
+    this.label = `the drop zone ${place} ${member.label}`;
+    // ScrollTrigger puts every pin back in its place, at its natural size, before it measures
+    // the page again, and then announces "revert". The drop zone copies the pin's size then,
+    // before anything is measured. A new width can change the pin's height.
+    ScrollTrigger.addEventListener("revert", () => this.size());
+  }
+
+  // Copies the pin's height and vertical margins. The pin must be in its place, not held.
+  //
+  // GSAP wraps a pin in a block that keeps its place in the page, sized from the pin's
+  // offsetHeight, which the browser rounds to a whole pixel. The drop zone uses the same
+  // height, so it matches the space the held pin takes.
+  size() {
+    const style = getComputedStyle(this.#pin);
+    this.#node.style.height = `${this.#pin.offsetHeight}px`;
+    this.#node.style.marginTop = style.marginTop;
+    this.#node.style.marginBottom = style.marginBottom;
+  }
+
+  // How far the page scrolls while the pin is held: the drop zone's distance below the pin's
+  // own place, which is the same at any scroll position. Called while ScrollTrigger measures
+  // the page, when the pin is in its place but not yet wrapped. Wrapping it moves everything
+  // below, the drop zone included, by the wrapper's rounding, so the distance is measured from
+  // where the wrapper will end rather than from the pin's own bottom.
+  distance() {
+    const pin = this.#pin.getBoundingClientRect();
+    return this.#node.getBoundingClientRect().top - pin.bottom + this.#pin.offsetHeight;
+  }
+
+  // For messages only, so the browser's console can highlight the drop zone.
+  get node() {
+    return this.#node;
+  }
 }
 
 // Reads both ends of a trigger from an action's options. Returns { start, end }, or null if
@@ -271,11 +387,17 @@ function watch(label, ends, handlers, warn, extra = {}) {
     state = next;
   };
 
+  // An end at a drop zone is a distance from the start, measured again at every refresh.
+  // ScrollTrigger reads "+=" as relative to the start.
+  const drop = ends.end.drop;
+  const end = drop
+    ? { end: () => `+=${drop.distance()}` }
+    : { endTrigger: ends.end.member.node, end: ends.end.edges };
+
   ScrollTrigger.create({
     trigger: ends.start.member.node,
     start: ends.start.edges,
-    endTrigger: ends.end.member.node,
-    end: ends.end.edges,
+    ...end,
     markers: DEBUG,
     id: DEBUG ? label : undefined,
     ...extra,
@@ -337,8 +459,12 @@ class Trigger {
     }
   }
 
-  // Describes one end for messages, as in "etop vtop" of Kidney Diagram #1.
+  // Describes one end for messages, as in "etop vtop" of Kidney Diagram #1, or as the drop
+  // zone a pin's range ends at.
   #describe(end) {
+    if (end.drop) {
+      return end.drop.label;
+    }
     const text = JSON.stringify(end.text);
     return end.member === this.#own ? text : `${text} of ${end.member.label}`;
   }
@@ -351,7 +477,9 @@ class Trigger {
     }
     const { start, end } = this.#ends;
     const nodes = [start.member.node];
-    if (end.member !== start.member) {
+    if (end.drop) {
+      nodes.push(end.drop.node);
+    } else if (end.member !== start.member) {
       nodes.push(end.member.node);
     }
     console_.log(
@@ -429,17 +557,66 @@ class Collection {
     });
   }
 
+  // Reads Pin()'s { start, drop } form. Returns a function that makes a member's trigger and
+  // its drop zone, or null if the options can't be used. The range starts as for Log(), and
+  // ends when the drop zone reaches the pin.
+  #dropTriggers(options) {
+    const who = "Pin()";
+    for (const key of Object.keys(options)) {
+      if (key !== "start" && key !== "drop" && key !== "end") {
+        console_.warn(`${who}: unknown option ${JSON.stringify(key)}, ignored`);
+      }
+    }
+    if (options.end !== undefined) {
+      console_.error(
+        `${who}: takes end or drop, not both. The drop zone sets where the range ends, ` +
+          `so end is ignored`
+      );
+    }
+    if (this.#members.length > 1) {
+      const labels = this.#members.map((m) => m.label).join(", ");
+      console_.error(
+        `${who}: one drop zone can take one pin, but this collection has ` +
+          `${this.#members.length} (${labels}), so nothing is pinned. Narrow it with Section()`
+      );
+      return null;
+    }
+    const start = parseEnd(who, "start", options.start, false);
+    const drop = parseDrop(who, options.drop);
+    if (!start || !drop) {
+      return null;
+    }
+    return (member) => {
+      const zone = new DropZone(member.node, drop.place, drop.member);
+      const ends = {
+        start: { ...start, member: start.member ?? member },
+        end: { member: null, drop: zone, text: zone.label },
+      };
+      return new Trigger(member.label, ends, member);
+    };
+  }
+
   // Holds each member still on screen for its trigger's range: it stays where it was when the
-  // range started, over the page, which scrolls beneath it, and scrolls on with the page when
-  // the range ends. It never pushes later content down. Takes a trigger made by
-  // Page.Trigger(), or { start, end } as for Log().
+  // range started, over the page, which scrolls beneath it. Takes a trigger made by
+  // Page.Trigger(), { start, end } as for Log(), or { start, drop }.
+  //
+  // With end, the pin scrolls on with the page when the range ends, over whatever is beneath
+  // it then. With drop, the runtime adds a drop zone, an empty space as tall as the pin, just
+  // before or after an element or section, and the range ends as the drop zone reaches the
+  // pin, which settles into it and covers nothing:
+  //
+  //   Page.Element("Diagram").Pin({
+  //     start: "ebottom vbottom",
+  //     drop: { after: Page.Section("Kidney Scene") },
+  //   });
   //
   // Only elements in a paragraph or table style can be pinned. A section is usually taller
   // than the screen, and pinning one breaks the text column; a character style is part of a
-  // line of text. A trigger from Page.Trigger() can pin one element only, since several would
-  // be held on top of each other.
+  // line of text. A trigger from Page.Trigger(), or a drop zone, can take one element only,
+  // since several would be held on top of each other.
   Pin(options = {}) {
-    let triggers;
+    // Makes the trigger for the member at an index, or returns null if there is none.
+    let triggerFor;
     if (options instanceof Trigger) {
       if (this.#members.length > 1) {
         const labels = this.#members.map((m) => m.label).join(", ");
@@ -450,16 +627,23 @@ class Collection {
         );
         return this;
       }
-      triggers = this.#members.map(() => options);
-    } else {
-      triggers = this.#triggers("Pin", options);
-    }
-    triggers.forEach((trigger, i) => {
-      const member = this.#members[i];
-      const ends = endsOf(trigger);
-      if (!ends) {
-        return;
+      triggerFor = () => options;
+    } else if (
+      options !== null &&
+      typeof options === "object" &&
+      !(options instanceof Collection) &&
+      options.drop !== undefined
+    ) {
+      triggerFor = this.#dropTriggers(options);
+      if (!triggerFor) {
+        return this;
       }
+    } else {
+      const triggers = this.#triggers("Pin", options);
+      triggerFor = (member, i) => triggers[i] ?? null;
+    }
+    this.#members.forEach((member, i) => {
+      // Checked before the trigger is made, which may add a drop zone to the page.
       if (member.node.localName === "section" || member.node.localName === "span") {
         const kind = member.node.localName === "section" ? "a section" : "a character style";
         console_.error(
@@ -468,10 +652,16 @@ class Collection {
         );
         return;
       }
+      const trigger = triggerFor(member, i);
+      const ends = trigger && endsOf(trigger);
+      if (!ends) {
+        return;
+      }
       // site.css makes a pinned element contain its children's margins. GSAP fixes its height,
       // so margins that collapsed through it would otherwise be lost, moving what follows.
-      // Set before GSAP measures it.
+      // Set before GSAP measures it, and before a drop zone copies its size.
       member.node.setAttribute(PINNED, "");
+      ends.end.drop?.size();
       const quiet = { enter() {}, leave() {}, progress() {} };
       // The label names the pin's markers with ?scrolldebug. GSAP also puts it in a class name
       // on its pin wrapper, and class names can't contain spaces.

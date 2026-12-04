@@ -430,6 +430,14 @@ math {
   box-shadow: 0 0 0 1px var(--paper);
 }
 
+/* A drop zone: the empty space a pin settles into when its range ends, added by scroll.js,
+   which gives it the pin's height and margins. With ?scrolldebug, it is outlined, so it shows
+   where the pin will land. */
+
+[data-page-debug] [data-page-drop] {
+  outline: 1px dashed var(--muted);
+}
+
 /* Home page */
 
 /* Hidden on screen but still read by screen readers, such as the search box's label. */

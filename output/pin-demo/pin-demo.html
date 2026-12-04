@@ -46,18 +46,19 @@
 </main>
 <script type="module" src="../site/scroll.js"></script>
 <script type="module">
-// Temporary demo of Pin(): the diagram is held at the top of the screen from when it reaches
-// the top until the end of the scene reaches the bottom.
+// Temporary demo of Pin() with a drop zone. The diagram is held on screen while the steps
+// scroll past, then settles into a drop zone after the scene, so it covers nothing.
+//
+// By default, it is held at the bottom of the screen, from when its bottom reaches the bottom.
+// Add ?middle to the address to hold it in the middle instead.
 
 const diagram = Page.Element("Diagram");
+const middle = new URLSearchParams(location.search).has("middle");
 
-const scene = Page.Trigger({
-  start: { anchor: diagram, edges: "ebottom vbottom" },
-  end: { anchor: Page.Section("Kidney Scene"), edges: "ebottom vbottom" },
+diagram.Pin({
+  start: middle ? "ecenter vcenter" : "ebottom vbottom",
+  drop: { after: Page.Section("Kidney Scene") },
 });
-
-diagram.Pin(scene);
-scene.Log();
 </script>
 </body>
 </html>
