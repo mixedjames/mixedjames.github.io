@@ -438,6 +438,15 @@ math {
   outline: 1px dashed var(--muted);
 }
 
+/* The empty block after a pin with a drop zone, added by scroll.js, which gives it a negative top
+   margin as tall as the pin. That closes up the pin's own place: the content after the pin is
+   drawn up beneath it, and the pin takes space only at its drop zone. flow-root keeps the margin
+   from merging with the margins of the content after it. */
+
+[data-page-closer] {
+  display: flow-root;
+}
+
 /* Home page */
 
 /* Hidden on screen but still read by screen readers, such as the search box's label. */

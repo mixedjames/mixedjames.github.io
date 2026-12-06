@@ -147,9 +147,11 @@ chained.
 |---|---|
 | `trigger.Log()` | Writes to the console as the reader enters and leaves the trigger's range, which way they were scrolling, and their progress in tenths. |
 | `collection.Log({ start, end })` | The same, with a trigger for each member. |
+| `collection.Pin(trigger)` | Holds one element still on screen for the trigger's range. |
+| `collection.Pin({ start, end })` | The same, with a trigger for each member. |
+| `collection.Pin({ start, drop })` | Holds one element from the start until it lands in a drop zone. |
 
-`Pin()` is next. Pinned elements will always sit over the page, and never push later content
-down.
+See [Pinning](#pinning).
 
 ### Triggers
 
@@ -205,10 +207,61 @@ Triggers near the end of a page may never start or finish, because the page can'
 enough. The console says so. It depends on the screen size, so check at phone and desktop
 widths.
 
+### Pinning
+
+`Pin()` holds an element still on screen while the page scrolls beneath it. Only elements in a
+paragraph or table style can be pinned: a section is usually taller than the screen, and a
+character style is part of a line of text. Either is an error, and nothing is pinned.
+
+With a trigger, or `{ start, end }`, the element keeps its usual place in the page. When the
+range ends, it scrolls on with the page, over whatever is beneath it by then. That suits an
+element held at the top of the screen, which then scrolls away:
+
+```js
+// Held at the top of the screen until the end of the scene scrolls past the top.
+Page.Element("Kidney Diagram").Pin({
+  start: "etop vtop",
+  end: { anchor: Page.Section("Kidney Scene"), edges: "ebottom vtop" },
+});
+```
+
+A trigger made with `Page.Trigger()` can pin only one element, since several would be held on
+top of each other.
+
+With `{ start, drop }`, the element lands in a **drop zone** when the range ends, so it covers
+nothing. The runtime adds the drop zone, an empty space exactly as tall as the element, just
+before or just after an element or section that you name:
+
+```js
+Page.Element("Diagram").Pin({
+  start: "ebottom vbottom",
+  drop: { after: Page.Section("Kidney Scene") },
+});
+```
+
+- `drop` takes `before` or `after`, not both. Its lookup must find exactly one element or
+  section, and not a character style. Choose whichever is part of the same story as the pin,
+  so the script doesn't depend on unrelated content.
+- The drop zone must be below the pin, and not right next to it.
+- The range ends as the drop zone reaches the pin, wherever on screen the pin is held, so
+  `drop` replaces `end`. Giving both is an error, and `end` is ignored.
+- The element's own place is closed up, so the content after it follows straight on. The
+  element only takes space at its drop zone. This is set once, when the page loads, so
+  nothing moves as the reader scrolls.
+- Hold a dropped element at the bottom of the screen, starting at `"ebottom vbottom"`. Before
+  its start, the element sits over the content that follows it, which is still below the
+  screen, so nothing is hidden. Pins held in the middle of the screen, such as from
+  `"ecenter vcenter"`, cover the text beneath them before they start and feel odd to read.
+  They aren't supported for now.
+- Several drop zones after the same element stack in the order the script made them.
+- If the page ends before the drop zone reaches the pin, the pin never lands, and the console
+  warns. It depends on the screen size, so check at phone and desktop widths.
+
 ### Checking
 
 - Open the browser's console to see `Log()` and any warnings or errors, all marked `[Page]`.
-- Add `?scrolldebug` to the address to mark the start and end of every trigger on the page.
+- Add `?scrolldebug` to the address to mark the start and end of every trigger on the page,
+  and to outline drop zones with a dashed line.
   Messages and markers name a trigger made with `Page.Trigger` by number, as in `Trigger #1`,
   and a collection's triggers by member, as in `Key Point #2`.
 - A mistake in edges or an option is reported, and the default is used. A trigger with a bad

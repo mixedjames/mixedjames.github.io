@@ -33,14 +33,24 @@
 //   Page.Element("Key Point").Log({ start: "etop vbottom", end: "ebottom vtop" });
 //
 // Pin() holds an element still on screen for a trigger's range, over the page, which scrolls
-// beneath it. It never pushes later content down:
+// beneath it. With a trigger or { start, end }, the pin takes its usual space and scrolls on
+// over the page when the range ends:
 //
 //   Page.Element("Kidney Diagram").Pin(scene);
+//
+// With { start, drop }, it settles into a drop zone, an empty space the runtime adds before or
+// after an element or section, so it covers nothing when the range ends. Its own place is
+// closed up once, at load, so the layout never changes as the reader scrolls:
+//
+//   Page.Element("Kidney Diagram").Pin({
+//     start: "ebottom vbottom",
+//     drop: { after: Page.Section("Kidney Scene") },
+//   });
 //
 // The default edges are "etop vcenter" to "ebottom vcenter": while the middle of the viewport
 // is over the anchor.
 //
-// Add ?scrolldebug to the address to mark every range on the page.
+// Add ?scrolldebug to the address to mark every range on the page and outline drop zones.
 //
 // Everything below is private. Lesson scripts use only Page and the methods of the
 // collections it returns. They never see the page's markup, which Pandoc generates, or the
@@ -69,6 +79,10 @@ const PINNED = "data-page-pin";
 
 // Marks a drop zone: the empty space a pin settles into when its range ends. site.css styles it.
 const DROP = "data-page-drop";
+
+// Marks the empty block after a pin with a drop zone that closes up the pin's own place.
+// site.css styles it.
+const CLOSER = "data-page-closer";
 
 // With ?scrolldebug, marks the whole page, so site.css can outline drop zones.
 if (DEBUG) {
@@ -252,9 +266,8 @@ function parseDrop(who, value) {
   }
   const places = DROP_PLACES.filter((place) => value[place] !== undefined);
   if (places.length !== 1) {
-    console_.error(
-      `${who}: drop takes either before or after, ${example}, so nothing is pinned`
-    );
+    const which = places.length ? "before or after, not both" : "before or after";
+    console_.error(`${who}: drop needs ${which}, ${example}, so nothing is pinned`);
     return null;
   }
   const place = places[0];
@@ -279,6 +292,28 @@ function parseDrop(who, value) {
   return { place, member };
 }
 
+// Says why a drop zone can't take this pin, or returns null if it can. The drop zone must come
+// after the pin in the page, so the pin moves down the page to reach it, and must be outside
+// the pin, which would otherwise land on itself.
+function dropProblem(pin, drop) {
+  const where = `the drop zone ${drop.place} ${drop.member.label}`;
+  if (drop.member.node === pin.node) {
+    return `${where} is next to the pin itself, not the content it should land by`;
+  }
+  if (pin.node.contains(drop.member.node)) {
+    return `${where} would be inside the pin`;
+  }
+  const position = drop.member.node.compareDocumentPosition(pin.node);
+  const pinFollows = (position & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+  const pinInside = (position & Node.DOCUMENT_POSITION_CONTAINED_BY) !== 0;
+  // Before an element the pin follows, or is inside, puts the drop zone above the pin. After an
+  // element the pin is inside puts it at that element's end, below the pin.
+  if (drop.place === "before" ? pinFollows : pinFollows && !pinInside) {
+    return `${where} would be above the pin, and it must be below`;
+  }
+  return null;
+}
+
 // The empty space a pin settles into when its range ends, so that it never covers the
 // content after it. It is a block as tall as the pin, with the same margins, placed just
 // before or after an element or section. The pin's range ends when the drop zone reaches the
@@ -294,8 +329,15 @@ class DropZone {
     this.#node = document.createElement("div");
     this.#node.setAttribute(DROP, "");
     this.#node.setAttribute("aria-hidden", "true");
-    // Element.before() and Element.after() insert next to the member.
-    member.node[place](this.#node);
+    // Element.before() and Element.after() insert next to the member. Drop zones placed after
+    // the same element stack in the order the script made them, as those placed before it do.
+    let next = member.node;
+    if (place === "after") {
+      while (next.nextElementSibling?.hasAttribute(DROP)) {
+        next = next.nextElementSibling;
+      }
+    }
+    next[place](this.#node);
     this.label = `the drop zone ${place} ${member.label}`;
     // ScrollTrigger puts every pin back in its place, at its natural size, before it measures
     // the page again, and then announces "revert". The drop zone copies the pin's size then,
@@ -328,6 +370,40 @@ class DropZone {
   // For messages only, so the browser's console can highlight the drop zone.
   get node() {
     return this.#node;
+  }
+}
+
+// Closes up a pin's own place in the page, so that the pin takes space only at its drop zone.
+// The page is laid out once: the pin stays where it is among the lesson's elements, but the
+// content after it is drawn up beneath it. Before its range starts, the pin scrolls with the
+// page over that content; while it is held, the content scrolls on beneath it; and it lands in
+// the space the drop zone keeps for it. Nothing moves in the layout as the reader scrolls.
+//
+// It is an empty block just after the pin, with a negative top margin as tall as the pin. The
+// block is a formatting context of its own (site.css), so that margin doesn't merge with the
+// margins of what follows.
+class Closer {
+  #pin;
+  #node;
+
+  // pin is the pinned element's node, which must already be marked as pinned, since that
+  // changes its height.
+  constructor(pin) {
+    this.#pin = pin;
+    this.#node = document.createElement("div");
+    this.#node.setAttribute(CLOSER, "");
+    this.#node.setAttribute("aria-hidden", "true");
+    // GSAP wraps the pin where it is, so this block stays just after the wrapper.
+    pin.after(this.#node);
+    this.#size();
+    // Sized again whenever GSAP has put the pin back at its natural size to measure the page,
+    // as the drop zone is, since a new width can change the pin's height.
+    ScrollTrigger.addEventListener("revert", () => this.#size());
+  }
+
+  // GSAP's wrapper takes the pin's offsetHeight, so that is the height to close up.
+  #size() {
+    this.#node.style.marginTop = `-${this.#pin.offsetHeight}px`;
   }
 }
 
@@ -411,7 +487,11 @@ function watch(label, ends, handlers, warn, extra = {}) {
       if (trigger.start > furthest) {
         warn("the page ends before the range starts, so it never starts at this size");
       } else if (trigger.end > furthest) {
-        warn("the page ends before the range ends, so it never finishes at this size");
+        warn(
+          drop
+            ? `the page ends before ${drop.label} reaches the pin, so it never lands at this size`
+            : "the page ends before the range ends, so it never finishes at this size"
+        );
       }
       update(trigger.progress);
     },
@@ -587,6 +667,11 @@ class Collection {
       return null;
     }
     return (member) => {
+      const problem = dropProblem(member, drop);
+      if (problem) {
+        console_.error(`${who}: ${problem}, so nothing is pinned`);
+        return null;
+      }
       const zone = new DropZone(member.node, drop.place, drop.member);
       const ends = {
         start: { ...start, member: start.member ?? member },
@@ -662,6 +747,10 @@ class Collection {
       // Set before GSAP measures it, and before a drop zone copies its size.
       member.node.setAttribute(PINNED, "");
       ends.end.drop?.size();
+      // A pin with a drop zone takes no space in its own place, only in the drop zone.
+      if (ends.end.drop) {
+        new Closer(member.node);
+      }
       const quiet = { enter() {}, leave() {}, progress() {} };
       // The label names the pin's markers with ?scrolldebug. GSAP also puts it in a class name
       // on its pin wrapper, and class names can't contain spaces.

@@ -44,11 +44,12 @@ dependencies; keep it that way. Repeat builds must give byte-identical output.
 | `content/index.json`, `content/home.docx` | The home page. `home.docx` is a placeholder until the user writes it |
 | `build/site/` | Shared files: `site.css`, `search.js` and self-hosted `fonts/` |
 | `build/site/search.js` | Home page search: fetches `search.json` on first keystroke, toggles `main.searching`, fills results from the `#search-result` template, keeps the query in `?q=` |
-| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included |
+| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included |
 | `build/site/vendor/fuse-7.5.0/` | Fuse.js 7.5.0 (`fuse.min.mjs`, Apache 2.0 `LICENSE`), from the npm package. To upgrade, add a new versioned folder and change the import in `search.js` |
 | `build/site/vendor/gsap-3.15.1/` | GSAP 3.15.1 with ScrollTrigger: the five ES modules ScrollTrigger needs, copied unchanged from the npm package, plus `LICENSE.md` (GSAP's no-charge licence, terms at gsap.com). Imported only by `scroll.js`; never exposed to lesson scripts, because any public GSAP call becomes a compatibility burden. Use the ES modules, not `dist/`, whose builds put `gsap` and about 30 more names on `window`. To upgrade, add a new versioned folder and change the imports in `scroll.js` |
 | `content/test/` | Feature test page: formatting, styles, tables, images, notes |
 | `content/non-inferiority-trials/` | A real lesson |
+| `content/pin-demo/` | Temporary demo of `Pin()` with a drop zone, for checking on a phone. `?middle` holds the pin in the middle of the screen instead of at the bottom, to show the open issue with middle pins |
 | `output/` | Generated and committed. Never edit by hand |
 
 - The `master` branch holds the old 2019 Jekyll site. Never delete it.
@@ -120,8 +121,23 @@ These are agreed with the user:
     wrapper that always keeps its place in the flow; move the element out at the start and
     end of the pinned range and hide it in between; show a clone, positioned in an overlay
     layer, during the range. Other animations then have to allow for the clone.
-  - **Pins are overlay only** and never affect the content after them: no general-purpose
-    pushing content down. Spacers may be considered later.
+  - **Pins sit over the page.** No general-purpose pushing content down.
+    - With a trigger or `{ start, end }`, the pin keeps its own place and scrolls on over the
+      page when its range ends. This suits pins held at the top that then scroll off.
+    - With `{ start, drop }`, the pin lands in a **drop zone**, so it never covers the content
+      after it. The script names the drop zone, `{ before | after: lookup }`, so authors pick
+      content from the same story rather than depend on unrelated content. `drop` replaces
+      `end`, since the range ends as the drop zone reaches the pin.
+    - **Layout is fixed at load:** a pin with a drop zone is closed up in its own place once,
+      at load, and takes space only in its drop zone. Nothing moves as the reader scrolls.
+      Lookups still find it in its original place. Animations are never changed after load.
+    - **Top and bottom pins only, for now.** Before its start, a dropped pin covers the
+      content that follows it. A bottom start (`"ebottom vbottom"`) hides nothing, because
+      that content is still below the screen. Middle pins hide text before they start, and
+      the user found them odd in use. From a UX point of view, only top and bottom pins are
+      likely to be needed, so middle pins are an open issue, not a fix to make now.
+    - Later: other animations will need to run on the same range as a pin. Whether pins with
+      `end` should also close up their place is undecided.
   - Never put `overflow: hidden` on an ancestor of content, because it breaks sticky and
     pinning.
 
@@ -197,6 +213,22 @@ Open issues:
   bar shows and hides, but the element markers don't. Triggers still fire where the markers
   meet. The user chose this default for stability (November 2026). Re-measuring on each bar
   change would make pinned content jump, and `normalizeScroll` changes how scrolling feels.
+- **Drop zones:**
+  - GSAP's `pin-spacer` wrapper is a whole number of pixels tall (the pin's `offsetHeight`),
+    which moves everything below by up to half a pixel after measuring. So the drop zone's
+    height is `offsetHeight` too, and the range's distance is the drop zone's top minus the
+    pin's bottom, plus `offsetHeight`. Measuring with `getBoundingClientRect` alone landed the
+    pin 1px out.
+  - The end is a function returning `"+=distance"`, evaluated by GSAP after the start, so the
+    end follows the drop zone wherever the pin is held.
+  - Drop zones and closers are sized on ScrollTrigger's `revert` event, which fires during each
+    refresh after pins are unwrapped and before ranges are measured.
+  - The closer is an empty `flow-root` block after the pin with `margin-top` of minus the pin's
+    `offsetHeight`. `flow-root` keeps the negative margin from merging with the next margin.
+    An earlier version that opened and closed the place as the pin moved made text jump and
+    the browser's scroll anchoring move the page, so it was dropped.
+  - Pinned elements contain their children's margins (`site.css`), because GSAP fixes their
+    height.
 - **Positioned elements in scroll wrappers:** an absolutely positioned element inside an
   `overflow-x: auto` wrapper escapes it unless the wrapper is positioned.
 - **Word temporary files:** `~$*` and `~WRL*.tmp` are git-ignored and must never trigger builds.
@@ -235,12 +267,18 @@ Open issues:
    - Ideally add a local server that reloads the page.
 5. **Scrollytelling (in progress):**
    - Done: style names in the filter, the `Page` runtime, private GSAP, `Page.Trigger` with
-     anchored ends, and `Log()`.
-   - Next: `Pin()`, overlay only, taking a trigger, using GSAP's pinning (`pinSpacing: false`).
-     Start with a prototype and demo the user can view on a phone. Watch for: GSAP's
-     `pin-spacer` wrapper breaking the `main > *` column CSS when a section is pinned; GSAP
-     releasing an overlay pin offset by the pin distance, leaving a gap and possibly overlapping
-     later content; jitter on phones.
+     anchored ends, `Log()`, and `Pin()` with GSAP's pinning (`pinSpacing: false`), taking a
+     trigger, `{ start, end }` or `{ start, drop }`. Drop zones checked at all six widths. The
+     user checked landing on an Android phone before the place was closed up (December 2026);
+     the closed-up version still needs a phone check.
+   - Sections and character styles can't be pinned: a pinned section breaks the `main > *`
+     column CSS through GSAP's `pin-spacer`.
+   - Next: run other animations on the same range as a pin.
+   - Open: middle pins (`"ecenter vcenter"`) work poorly with drop zones, since they hide the
+     text beneath them before they start (see the design decision); whether pins with `end`
+     should close up their place too; jitter on phones, if it
+     appears; the "inside the pin" drop zone check is untested, since only a pinned table
+     can produce it.
    - Checked on Android: ranges stay put as the address bar shows and hides (see the gotcha).
      iPhone is unchecked, because the user has no iPhone. It is expected to behave the same.
    - Open: ranges near the end of a page may never finish. Extra space at the end of the page
