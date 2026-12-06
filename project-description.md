@@ -56,7 +56,12 @@ that ties the docx, css, js and output together:
 }
 ```
 
-- `type`, `source` and `output` are mandatory; `style`, `script` and `date` are optional.
+- `type`, `source` and `output` are mandatory; `style`, `script`, `date` and `assets` are
+  optional.
+- `assets` lists files the page's stylesheet or script uses, such as background images, as
+  relative paths inside the page's directory. They are copied beside the page at the same
+  paths. The build never reads CSS or JS to discover them. `media/` is reserved for the
+  images Pandoc extracts from the docx.
 - `date` is the date the page was written, as `YYYY-MM-DD`. Word's own created date isn't
   used, because Pandoc doesn't read it and Save As carries it over. An undated page is given
   the date `0000-01-01`, so it sorts last, and the build warns.
@@ -64,7 +69,7 @@ that ties the docx, css, js and output together:
 - `output` is a plain filename with no path separators. The page is written to the same relative
   path within `./output` as its directory has within `./content`.
 - `content/index.json` defines the home page, so its `type` must be `"home"` and its `output`
-  must be `index.html`. It takes `source`, `style` and `script` like a page, but no `date`.
+  must be `index.html`. It takes `source`, `style`, `script` and `assets` like a page, but no `date`.
 
 ## Home page
 

@@ -34,7 +34,7 @@ dependencies; keep it that way. Repeat builds must give byte-identical output.
 
 | Path | Role |
 |---|---|
-| `build/build.mjs` | Finds each `content/**/index.json`, runs Pandoc per page, copies `build/site/` to `output/site/`, passes the `siteroot` variable (such as `../`) to the template |
+| `build/build.mjs` | Finds each `content/**/index.json`, runs Pandoc per page, copies each page's `assets` beside it, copies `build/site/` to `output/site/`, passes the `siteroot` variable (such as `../`) to the template |
 | `build/word.lua` | Pandoc filter, in passes: `Styles` (Word styles become classes, plus the exact style name in `data-word-style` for page scripts), `Notes` (counts notes and warns; they stay Pandoc's plain end-of-page notes), `Blocks` (caption numbers, scroll wrappers), `TitlePage` (moves the intro into the `titlepage` metadata field) |
 | `build/docx.lua` | Helpers shared by both Lua files for reading parts of the docx that Pandoc doesn't pass on (Tags, style names) |
 | `build/summary.lua` | Pandoc custom writer, run once more per page: title and subtitle as HTML and plain text, plus keywords from the docx Tags property via `pandoc.zip` |
@@ -50,6 +50,7 @@ dependencies; keep it that way. Repeat builds must give byte-identical output.
 | `content/test/` | Feature test page: formatting, styles, tables, images, notes |
 | `content/non-inferiority-trials/` | A real lesson |
 | `content/pin-demo/` | Temporary demo of `Pin()` with a drop zone, for checking on a phone. `?middle` holds the pin in the middle of the screen instead of at the bottom, to show the open issue with middle pins |
+| `content/animate-demo/` | Temporary prototype of moving section backgrounds, for checking on a phone before `Animate()` exists. Its script imports GSAP directly, an exception allowed only because it will be replaced or deleted. `?mode=position` (default), `transform` or `off`; `?note=a`, `b` or `c` shows a reduced-motion note option |
 | `output/` | Generated and committed. Never edit by hand |
 
 - The `master` branch holds the old 2019 Jekyll site. Never delete it.
@@ -140,6 +141,51 @@ These are agreed with the user:
       `end` should also close up their place is undecided.
   - Never put `overflow: hidden` on an ancestor of content, because it breaks sticky and
     pinning.
+  - **Animation (agreed December 2026, not yet built):** one general verb, `Animate`, for every
+    animated property. Backgrounds are its first use, then transforms, colour and so on.
+    - **CSS owns the look, the script owns the motion.** The page stylesheet sets the
+      background (such as `.kidney-scene { background: url(kidney.jpg) … }` on the section
+      Pandoc generates); the script only moves it through a range. No runtime-added layers.
+    - **Shape:** `Page.Section("Kidney Scene").Animate({ start, end, backgroundY: ["0%",
+      "100%"] })`. Range keys (`start`, `end`, `trigger`, and later `ease`) are reserved and no
+      property may use them. Flat object versus a separate trigger argument is provisional:
+      decide after real use.
+    - **Values are explicit `[from, to]` pairs**, never "from whatever the CSS says". `%` and
+      `px` are both allowed, as in CSS.
+    - **Scrubbed and linear:** values follow scroll progress. `ease` and time-based "play when
+      entered" animations are passive provision only.
+    - **Property names are ours** (`backgroundX`, `backgroundY`), mapped privately to GSAP.
+      Only names on a fixed list are accepted; anything else is a `console.error`, is ignored,
+      and the rest runs. GSAP is an implementation detail, not a contract: never pass page
+      values or options through to GSAP unchecked, and never return or expose tweens,
+      timelines or ScrollTriggers.
+    - **`%` positions can't move a `cover` background** along an axis where the image fits the
+      box exactly. Vertical parallax needs a background larger than the section (such as
+      `background-size: auto 130%`) or `px` offsets. Document a working recipe.
+    - **Performance is untested:** animating `background-position` repaints the element every
+      frame. Measure on a phone before trusting it. A fix, if needed, stays private to the
+      runtime and must not change the API.
+    - **Assets:** files a page's CSS or script uses (such as background images) are listed in
+      an `assets` field in `index.json`, checked before writing and copied beside the page.
+      The build never reads CSS to find them. The folder can't be `media/`, which the build
+      deletes for Pandoc.
+    - **Reduced motion:** effects still run, since they're low-key by design. Pages that
+      animate show a short note, only when `prefers-reduced-motion` is set. Wording and look
+      are the user's to choose.
+    - **Later, out of scope:** several background layers; a 3D "crawl" (perspective) effect;
+      animating parts inside an SVG. That last one needs the build to intercept Pandoc's
+      `<img>` for SVGs, and anything inlined must be sanitised so no script reaches the page.
+      How to embed and name SVG parts is undecided. Parked (December 2026) with these options:
+      - Inline at build time: page CSS can style parts and output stays readable, but it needs
+        an allow-list sanitiser (script hides in `<script>`, `on*`, `javascript:` links,
+        `<foreignObject>`, `<animate>` setting `href`, external references), a hand-written
+        XML parser since there are no npm dependencies, and care with IDs and `<style>` that
+        clash between SVGs sharing one document. Refusing any SVG with something outside the
+        allow-list, rather than cleaning it, keeps the sanitiser small.
+      - Same-origin `<object>`: IDs and styles stay isolated and the runtime can reach parts,
+        but scripts inside would run (so still sanitise) and page CSS can't style it.
+      - Fetched and inlined by the runtime: no build change, but sanitising moves to the
+        browser and parts appear only after a fetch.
 
 These are still provisional, carried over from an earlier session and not yet reviewed with the
 user:
@@ -257,7 +303,8 @@ Open issues:
    - Rebuild a page only when the hash of its inputs changes: the docx, CSS, JS,
      `index.json`, the template, the filter and the Pandoc version. `build/site/` is copied, not
      hashed per page.
-   - Delete output from pages that have been removed or renamed.
+   - Delete output from pages that have been removed or renamed, and assets removed from
+     `assets`.
    - Keep the cache in `.build-cache/`.
 3. **Footnotes and endnotes:** redesign sidenotes, or another treatment, without moving the
    column off centre.
@@ -273,7 +320,13 @@ Open issues:
      the closed-up version still needs a phone check.
    - Sections and character styles can't be pinned: a pinned section breaks the `main > *`
      column CSS through GSAP's `pin-spacer`.
-   - Next: run other animations on the same range as a pin.
+   - Next: `Animate()`, starting with background position (see the design decision). Plan:
+     `assets` in `index.json`; a scratchpad prototype with `%` and `px` recipes, speeds,
+     frame timing on a phone and options for the reduced-motion note; the API drafted as
+     README text; the runtime; the reduced-motion note; a demo page that also holds a dropped
+     pin; testing; docs. `assets` is done. Animations on the same range as a pin come
+     through `Animate()` too.
+   - Later: several background layers, a 3D crawl, and animating parts inside SVGs.
    - Open: middle pins (`"ecenter vcenter"`) work poorly with drop zones, since they hide the
      text beneath them before they start (see the design decision); whether pins with `end`
      should close up their place too; jitter on phones, if it

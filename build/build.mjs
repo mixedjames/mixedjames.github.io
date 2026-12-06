@@ -36,12 +36,44 @@ async function findPageConfigs(dir) {
 // The fields that each type of index.json may have. Any other field is an error, because it is
 // probably a typo.
 const fields = {
-  page: { required: ["type", "source", "output"], optional: ["style", "script", "date"] },
-  home: { required: ["type", "source", "output"], optional: ["style", "script"] },
+  page: { required: ["type", "source", "output"], optional: ["style", "script", "date", "assets"] },
+  home: { required: ["type", "source", "output"], optional: ["style", "script", "assets"] },
 };
 
 // Fields that name a file in the same directory as the index.json.
 const fileFields = ["source", "style", "script"];
+
+// Checks the "assets" field: files that the page's stylesheet or script uses, such as
+// background images, copied beside the page. The build never reads CSS or JS to find them.
+// Each is a relative path with forward slashes, inside the page's directory. Returns nothing;
+// calls fail(message) on a mistake.
+async function checkAssets(dir, config, fail) {
+  const { assets } = config;
+  if (!Array.isArray(assets)) fail(`"assets" must be a list of file names`);
+  const seen = new Set();
+  for (const asset of assets) {
+    if (typeof asset !== "string" || asset === "") fail(`"assets" must contain only non-empty strings`);
+    const parts = asset.split("/");
+    if (asset.includes("\\") || parts.some((part) => part === "" || part === "." || part === "..")) {
+      fail(`asset ${asset} must be a relative path inside this directory, with forward slashes`);
+    }
+    // Compared without case, because macOS and Windows file systems ignore it.
+    const key = asset.toLowerCase();
+    // The build deletes and rewrites media/ for the images Pandoc extracts from the docx.
+    if (parts[0].toLowerCase() === "media") fail(`asset ${asset} can't be in media/, which holds the docx's images`);
+    if (key === config.output.toLowerCase()) fail(`asset ${asset} would overwrite the page itself`);
+    if (seen.has(key)) fail(`asset ${asset} is listed twice`);
+    seen.add(key);
+
+    let info;
+    try {
+      info = await stat(path.join(dir, ...parts));
+    } catch {
+      fail(`asset ${asset} does not exist`);
+    }
+    if (!info.isFile()) fail(`asset ${asset} is not a file`);
+  }
+}
 
 // The date given to undated pages, so that they sort after every dated one.
 const undated = "0000-01-01";
@@ -88,8 +120,10 @@ async function readConfig(dir) {
     if (!(key in config)) fail(`missing "${key}"`);
   }
   for (const [key, value] of Object.entries(config)) {
+    if (key === "assets") continue; // A list, checked by checkAssets() below.
     if (typeof value !== "string" || value === "") fail(`"${key}" must be a non-empty string`);
   }
+  if ("assets" in config) await checkAssets(dir, config, fail);
 
   for (const key of fileFields) {
     if (key in config && !(await exists(path.join(dir, config[key])))) {
@@ -174,6 +208,15 @@ async function buildPage(dir, config, extraArgs = []) {
     // Pandoc runs from the page's output directory so that media links are relative.
     const { stderr } = await run("pandoc", args, { cwd: outDir });
     if (stderr) process.stderr.write(stderr);
+
+    // Assets keep their paths relative to the page, so the page's CSS and script can use the
+    // same relative URLs as in content/. An asset removed from the list stays in output until
+    // incremental builds learn to delete stale output.
+    for (const asset of config.assets ?? []) {
+      const parts = asset.split("/");
+      await mkdir(path.join(outDir, ...parts.slice(0, -1)), { recursive: true });
+      await cp(path.join(dir, ...parts), path.join(outDir, ...parts));
+    }
   } finally {
     await rm(includes, { recursive: true, force: true });
   }

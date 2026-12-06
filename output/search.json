@@ -1,5 +1,15 @@
 [
   {
+    "url": "animate-demo/animate-demo.html",
+    "date": "2026-12-06",
+    "dateText": "6 December 2026",
+    "title": "Moving backgrounds",
+    "titleText": "Moving backgrounds",
+    "subtitle": "A prototype of Animate() for section backgrounds",
+    "subtitleText": "A prototype of Animate() for section backgrounds",
+    "keywords": []
+  },
+  {
     "url": "pin-demo/pin-demo.html",
     "date": "2026-11-18",
     "dateText": "18 November 2026",

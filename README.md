@@ -51,6 +51,7 @@ Create a directory anywhere under `./content` and put an `index.json` in it:
 | `style` | No | A stylesheet, inlined into the page. It comes after the link to the site stylesheet, so it can override it. |
 | `script` | No | A script, inlined at the end of the page as a module, so it runs in strict mode. It runs after the `Page` runtime, which it can use. |
 | `date` | No | The date the page was written, as `YYYY-MM-DD`. Pages are listed newest first. An undated page is listed last, and the build warns about it. |
+| `assets` | No | A list of files the page's stylesheet or script uses, such as background images, copied beside the page. See [Assets](#assets). |
 
 The page is written to the same path within `./output` as its directory has within
 `./content`. For example, `content/renal/acid-base/` becomes `output/renal/acid-base/`.
@@ -58,6 +59,26 @@ The page is written to the same path within `./output` as its directory has with
 `content/index.json` is reserved for the home page.
 
 [`content/test/`](content/test/) is a working example.
+
+### Assets
+
+Files that the page's own stylesheet or script uses, such as background images, are listed in
+`assets`. The build copies each one beside the page, at the same path, so a URL written
+relative to `index.json` works in the page too:
+
+```json
+"assets": ["kidney.jpg", "images/nephron.png"]
+```
+
+```css
+.kidney-scene { background-image: url(kidney.jpg); }
+```
+
+Each entry is a path relative to the page's directory, with forward slashes, and can't leave
+the directory. Every file must exist, or the build stops. `media/` is reserved for the images
+in the Word document, which the build extracts there. The build never reads the stylesheet or
+script to find files, so anything they use must be listed. Removing a file from `assets` doesn't
+yet delete its old copy from `./output`.
 
 ## The home page
 
@@ -71,7 +92,7 @@ The page is written to the same path within `./output` as its directory has with
 }
 ```
 
-It takes `style` and `script` like a page, but not `date`. In `home.docx`, write the site's
+It takes `style`, `script` and `assets` like a page, but not `date`. In `home.docx`, write the site's
 title and subtitle in Word's Title and Subtitle styles, followed by a short description. These
 form the title page. Below it, the build lists every page, newest first. Anything from the first
 Heading 1 onwards in `home.docx` is not shown.
