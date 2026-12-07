@@ -80,8 +80,14 @@ These are agreed with the user:
   - A static chevron sits in the bottom-right corner, only when content follows.
   - Only the title page is a separate screen for now. A marker Heading 1 style for later page
     breaks is under consideration.
-- **Width:** `<main>` is full width. Its children are limited to the text column, which leaves
-  room for full-width scenes later.
+- **Width:** `<main>` and the top-level sections in it (one per Heading 1) are full width, so a
+  page's stylesheet can give a section a background that fills the screen. The column is the
+  section's side padding, `max(gutter, (100% - measure) / 2)`, not a limit on its children,
+  so children keep their own side margins. Anything else directly in `<main>` (such as a drop
+  zone between sections) is limited to the column itself. A page wanting a column-width
+  section overrides `max-width`, `margin-inline` and `padding-inline` in its own stylesheet.
+  Nested sections stay in the column. Adopted December 2026; every page's layout was
+  unchanged at all six widths (element positions identical).
 - **Column:** centred at every width, on every page.
 - **Footnotes and endnotes:** unsupported for now. Sidenotes were removed because reserving
   the margin pushed the column off centre. Pandoc's plain end-of-page notes remain, and the
@@ -159,19 +165,27 @@ These are agreed with the user:
       and the rest runs. GSAP is an implementation detail, not a contract: never pass page
       values or options through to GSAP unchecked, and never return or expose tweens,
       timelines or ScrollTriggers.
-    - **`%` positions can't move a `cover` background** along an axis where the image fits the
-      box exactly. Vertical parallax needs a background larger than the section (such as
-      `background-size: auto 130%`) or `px` offsets. Document a working recipe.
-    - **Performance is untested:** animating `background-position` repaints the element every
-      frame. Measure on a phone before trusting it. A fix, if needed, stays private to the
-      runtime and must not change the API.
+    - **Don't use `cover` for parallax; document this for authors.** `%` positions can't move a
+      `cover` background along an axis where the image fits the box exactly, and which axis
+      that is depends on the screen's shape. Measured in `animate-demo` with a 3:2 picture
+      and the user's phone confirmed: on a phone, vertical movement does nothing and a
+      horizontal pan races (80px per 100px scrolled); at 1440px it is the reverse. The
+      recipe is `background-size: auto 120%` with `backgroundY` from `0%` to `100%`: the
+      background moves at 0.88–0.90 of the text's speed at every width (`auto 140%` gives
+      0.76–0.81). It leaves a repeating seam if a section is wider than about 1.9 times its
+      height (for a 3:2 picture). Tiling textures can move by `px` at any size. On a phone,
+      only about a sixth of a landscape picture's width shows, whatever the recipe.
+    - **Performance is acceptable:** animating `background-position` repaints the element
+      every frame, but on the user's Android phone it was as smooth as a transformed layer
+      and as no animation (December 2026). So `Animate()` moves `background-position`
+      directly; no private layer. Headless Chromium can't judge this (raster threads).
     - **Assets:** files a page's CSS or script uses (such as background images) are listed in
       an `assets` field in `index.json`, checked before writing and copied beside the page.
       The build never reads CSS to find them. The folder can't be `media/`, which the build
       deletes for Pandoc.
-    - **Reduced motion:** effects still run, since they're low-key by design. Pages that
-      animate show a short note, only when `prefers-reduced-motion` is set. Wording and look
-      are the user's to choose.
+    - **Reduced motion: deferred** (December 2026). Effects still run, since they're low-key
+      by design. A note for readers who set `prefers-reduced-motion` was prototyped in
+      `animate-demo` (`?note=a|b|c`) and judged not worth adding yet.
     - **Later, out of scope:** several background layers; a 3D "crawl" (perspective) effect;
       animating parts inside an SVG. That last one needs the build to intercept Pandoc's
       `<img>` for SVGs, and anything inlined must be sanitised so no script reaches the page.
@@ -318,14 +332,16 @@ Open issues:
      trigger, `{ start, end }` or `{ start, drop }`. Drop zones checked at all six widths. The
      user checked landing on an Android phone before the place was closed up (December 2026);
      the closed-up version still needs a phone check.
-   - Sections and character styles can't be pinned: a pinned section breaks the `main > *`
+   - Sections and character styles can't be pinned: a pinned section breaks the `main > section`
      column CSS through GSAP's `pin-spacer`.
-   - Next: `Animate()`, starting with background position (see the design decision). Plan:
-     `assets` in `index.json`; a scratchpad prototype with `%` and `px` recipes, speeds,
-     frame timing on a phone and options for the reduced-motion note; the API drafted as
-     README text; the runtime; the reduced-motion note; a demo page that also holds a dropped
-     pin; testing; docs. `assets` is done. Animations on the same range as a pin come
-     through `Animate()` too.
+   - Next: `Animate()`, starting with background position (see the design decision). Done:
+     `assets` in `index.json`; the `animate-demo` prototype, checked on the user's phone.
+     Top-level sections are full width (see the width decision). Still to do: draft the API
+     as README text, including the `cover` warning and the `auto 120%` recipe, and how a
+     page's stylesheet styles a section (full width, or a column-width panel); the
+     runtime; replace the
+     demo's direct GSAP script with `Animate()`, and add a dropped pin; testing; docs.
+     Animations on the same range as a pin come through `Animate()` too.
    - Later: several background layers, a 3D crawl, and animating parts inside SVGs.
    - Open: middle pins (`"ecenter vcenter"`) work poorly with drop zones, since they hide the
      text beneath them before they start (see the design decision); whether pins with `end`

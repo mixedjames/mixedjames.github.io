@@ -1,13 +1,8 @@
 /* Temporary demo. Each scene section gets its background here; the script only moves it. */
 
-/* Full-bleed scenes: the section spans the screen, its children stay in the text column. */
-main > #gotcha, main > #gentle, main > #stronger, main > #pan, main > #texture {
-  max-width: none;
+/* Sections span the screen already; this only adds space above and below the text. */
+#gotcha, #gentle, #stronger, #pan, #texture {
   padding-block: 3rem;
-}
-main > #gotcha > *, main > #gentle > *, main > #stronger > *, main > #pan > *, main > #texture > * {
-  max-width: var(--measure);
-  margin-inline: auto;
 }
 
 /* A uniform scrim as the first layer keeps the text readable. Moving it changes nothing. */
@@ -27,8 +22,11 @@ main > #gotcha > *, main > #gentle > *, main > #stronger > *, main > #pan > *, m
   background-image: url(texture.png);
   background-color: #182532;
 }
+/* A column-width panel instead of a full-width scene. */
 #panel {
-  padding-block: 2rem;
+  max-width: var(--measure);
+  margin-inline: auto;
+  padding: 2rem var(--gutter);
   border-radius: 0.5rem;
 }
 
