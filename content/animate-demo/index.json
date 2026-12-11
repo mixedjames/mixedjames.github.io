@@ -1,7 +1,7 @@
 {
   "type": "page",
   "source": "animate-demo.docx",
-  "style": "animate-demo.css",
+  "style": "animate-demo.scss",
   "script": "animate-demo.js",
   "output": "animate-demo.html",
   "date": "2026-12-06",

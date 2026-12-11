@@ -24,18 +24,22 @@ for how the build is used. Keep both up to date when behaviour changes.
 ## Commands
 
 ```sh
+npm ci          # installs the pinned dependencies (once, and after package-lock.json changes)
 npm run build   # copies build/site/ to output/site/ and rebuilds every page
 ```
 
-Requires Pandoc 3.x (tested with 3.8.2.1) and Node 20 or later. There are no npm
-dependencies; keep it that way. Repeat builds must give byte-identical output.
+Requires Pandoc 3.x (tested with 3.8.2.1) and Node 20 or later. The only npm dependency is
+`sass`, pinned to an exact version. Never add another without asking (see the page
+stylesheets decision). `.npmrc` leaves out optional dependencies, such as Sass's native file
+watcher. Repeat builds must give byte-identical output.
 
 ## Map
 
 | Path | Role |
 |---|---|
-| `build/build.mjs` | Finds each `content/**/index.json`, runs Pandoc per page, copies each page's `assets` beside it, copies `build/site/` to `output/site/`, passes the `siteroot` variable (such as `../`) to the template |
-| `build/word.lua` | Pandoc filter, in passes: `Styles` (Word styles become classes, plus the exact style name in `data-word-style` for page scripts), `Notes` (counts notes and warns; they stay Pandoc's plain end-of-page notes), `Blocks` (caption numbers, scroll wrappers), `TitlePage` (moves the intro into the `titlepage` metadata field) |
+| `build/build.mjs` | Finds each `content/**/index.json`, reads each page's `style` (compiling `.scss` with Sass, loaded only when needed, with `build/sass/` on the load path, while checking, so Sass errors stop the build before anything is written), runs Pandoc per page, copies each page's `assets` beside it, copies `build/site/` to `output/site/`, passes the `siteroot` variable (such as `../`) to the template |
+| `build/word.lua` | Pandoc filter, in passes: `Styles` (Word styles become classes, plus the exact style name in `data-word-style` for page scripts and the Sass mixins), `Notes` (counts notes and warns; they stay Pandoc's plain end-of-page notes), `Blocks` (caption numbers, scroll wrappers), `TitlePage` (moves the intro into the `titlepage` metadata field) |
+| `build/sass/_page.scss` | Sass mixins for page stylesheets (`@use "page" as *;`): `section()` and `element()` by Word style name, `full-screen`, `centred-vertically`, `centred-horizontally`, `centred`. The only place page stylesheets' knowledge of Pandoc's markup lives. Build-time only |
 | `build/docx.lua` | Helpers shared by both Lua files for reading parts of the docx that Pandoc doesn't pass on (Tags, style names) |
 | `build/summary.lua` | Pandoc custom writer, run once more per page: title and subtitle as HTML and plain text, plus keywords from the docx Tags property via `pandoc.zip` |
 | `build/template.html` | Page structure, including the title page and scroll cue |
@@ -44,13 +48,13 @@ dependencies; keep it that way. Repeat builds must give byte-identical output.
 | `content/index.json`, `content/home.docx` | The home page. `home.docx` is a placeholder until the user writes it |
 | `build/site/` | Shared files: `site.css`, `search.js` and self-hosted `fonts/` |
 | `build/site/search.js` | Home page search: fetches `search.json` on first keystroke, toggles `main.searching`, fills results from the `#search-result` template, keeps the query in `?q=` |
-| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included |
+| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. `Animate()` moves properties from a fixed list (`PROPERTIES`) through a range. An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included |
 | `build/site/vendor/fuse-7.5.0/` | Fuse.js 7.5.0 (`fuse.min.mjs`, Apache 2.0 `LICENSE`), from the npm package. To upgrade, add a new versioned folder and change the import in `search.js` |
 | `build/site/vendor/gsap-3.15.1/` | GSAP 3.15.1 with ScrollTrigger: the five ES modules ScrollTrigger needs, copied unchanged from the npm package, plus `LICENSE.md` (GSAP's no-charge licence, terms at gsap.com). Imported only by `scroll.js`; never exposed to lesson scripts, because any public GSAP call becomes a compatibility burden. Use the ES modules, not `dist/`, whose builds put `gsap` and about 30 more names on `window`. To upgrade, add a new versioned folder and change the imports in `scroll.js` |
 | `content/test/` | Feature test page: formatting, styles, tables, images, notes |
 | `content/non-inferiority-trials/` | A real lesson |
 | `content/pin-demo/` | Temporary demo of `Pin()` with a drop zone, for checking on a phone. `?middle` holds the pin in the middle of the screen instead of at the bottom, to show the open issue with middle pins |
-| `content/animate-demo/` | Temporary prototype of moving section backgrounds, for checking on a phone before `Animate()` exists. Its script imports GSAP directly, an exception allowed only because it will be replaced or deleted. `?mode=position` (default), `transform` or `off`; `?note=a`, `b` or `c` shows a reduced-motion note option |
+| `content/animate-demo/` | Temporary prototype of moving section backgrounds, for checking on a phone before `Animate()` exists. Its stylesheet is Sass (`animate-demo.scss`), the first real use of the page mixins: the pan scene is found by its Word heading style, `section("Pan Heading")`; the other scenes still use plain Heading 1 and Pandoc's `#id`s. Its script imports GSAP directly, an exception allowed only because it will be replaced or deleted. `?mode=position` (default), `transform` or `off`; `?note=a`, `b` or `c` shows a reduced-motion note option |
 | `output/` | Generated and committed. Never edit by hand |
 
 - The `master` branch holds the old 2019 Jekyll site. Never delete it.
@@ -147,7 +151,7 @@ These are agreed with the user:
       `end` should also close up their place is undecided.
   - Never put `overflow: hidden` on an ancestor of content, because it breaks sticky and
     pinning.
-  - **Animation (agreed December 2026, not yet built):** one general verb, `Animate`, for every
+  - **Animation (agreed and built December 2026):** one general verb, `Animate`, for every
     animated property. Backgrounds are its first use, then transforms, colour and so on.
     - **CSS owns the look, the script owns the motion.** The page stylesheet sets the
       background (such as `.kidney-scene { background: url(kidney.jpg) … }` on the section
@@ -192,14 +196,52 @@ These are agreed with the user:
       How to embed and name SVG parts is undecided. Parked (December 2026) with these options:
       - Inline at build time: page CSS can style parts and output stays readable, but it needs
         an allow-list sanitiser (script hides in `<script>`, `on*`, `javascript:` links,
-        `<foreignObject>`, `<animate>` setting `href`, external references), a hand-written
-        XML parser since there are no npm dependencies, and care with IDs and `<style>` that
+        `<foreignObject>`, `<animate>` setting `href`, external references), an XML parser
+        (hand-written, or an npm package if the user agrees to one), and care with IDs and `<style>` that
         clash between SVGs sharing one document. Refusing any SVG with something outside the
         allow-list, rather than cleaning it, keeps the sanitiser small.
       - Same-origin `<object>`: IDs and styles stay isolated and the runtime can reach parts,
         but scripts inside would run (so still sanitise) and page CSS can't style it.
       - Fetched and inlined by the runtime: no build change, but sanitising moves to the
         browser and parts appear only after a fetch.
+- **Page stylesheets (agreed and built December 2026):** a page's `style` may be plain
+  CSS or Sass, so stylesheets can name parts of a lesson by Word style name, as scripts do,
+  without depending on Pandoc's markup.
+  - **One field, by extension:** `style` stays a single field. `.css` is inlined unchanged and
+    `.scss` is compiled. Plain CSS stays fully supported.
+  - **Sass** comes from the `sass` npm package, pinned to an exact version. It is the
+    project's first npm dependency, agreed as a major library. The "no npm dependencies" rule
+    exists to prevent dependency soup, so never add another package without asking.
+  - **Mixins** live in a build-time library (`build/sass/`) that isn't copied to `output/`:
+    - `section(name)` takes a block of rules for every section whose heading has that Word
+      style, at any level, like `Page.Section()`. It gives
+      `main section[data-word-style="…"]`, whose specificity equals the site's own section
+      rule, so a page can override the column padding.
+    - `element(name)` takes a block of rules for every paragraph, character or table style,
+      or heading, with that Word style, like `Page.Element()`. It gives
+      `main :not(section)[data-word-style="…"]`, so a heading style's name matches the
+      heading but not its section.
+    - `full-screen` makes a section at least one screen tall, and taller if its content
+      needs it, using the title page's rules (`border-box`, `100vh`, then `100svh`). It
+      doesn't centre.
+    - Centring is separate from `full-screen`, in three mixins:
+      - `centred-vertically` centres the content within the section's height, using
+        `align-content: center` on the ordinary block (Baseline 2024), not flexbox, which
+        would stop margins collapsing and change the spacing. It trims the top margin of the
+        first child and the bottom margin of the last, three levels down, because the
+        section now contains its children's margins (a list's last item has a paragraph
+        with its own margin). Measured exact to 0.1px at all six widths.
+      - `centred-horizontally` centres each line of text, captions included, and images and
+        tables narrower than the column. Table cells stay left-aligned. Top-level lists are
+        centred as a block (`fit-content`) with left-aligned items, so markers line up;
+        sublists keep their usual indent. Markers inside centred lines were tried and
+        rejected: each item's text is a `<p>`, so the marker sat on a line of its own.
+      - `centred` does both, written out in full so the section's rule appears once.
+    - Sass prints a one-word name without quotes (`[data-word-style=Diagram]`), which matches
+      the same elements. Quotes and backslashes in names are escaped correctly.
+  - **`data-word-style`** becomes the shared naming hook for the runtime and the mixins, no
+    longer private to the runtime. Authors still never write it; they use Word names. The
+    filter writes it, so if Pandoc changes, only the filter and site code change.
 
 These are still provisional, carried over from an earlier session and not yet reviewed with the
 user:
@@ -230,10 +272,11 @@ Open issues:
   - Word's SVG wins over its PNG fallback.
 - **`summary.lua` loads `word.lua`** and uses the first filter it returns as the `Styles`
   pass, so styled titles match the page. Keep `Styles` first in `word.lua`'s return list. It
-  strips `data-word-style`, which only page scripts need. It splits Word's Tags on spaces,
+  strips `data-word-style`, which only page scripts and stylesheets need. It splits Word's Tags on spaces,
   commas and semicolons.
-- **Style names:** `data-word-style` holds the exact Word style name and is private to the
-  scroll runtime; lesson scripts never see it. Pandoc passes paragraph and character style
+- **Style names:** `data-word-style` holds the exact Word style name. Only site code reads it:
+  the scroll runtime and the Sass mixins in `build/sass/`. Lessons never write it; they use
+  Word names. Pandoc passes paragraph and character style
   names exactly, but gives a custom heading style as a class with spaces turned into hyphens,
   so `word.lua` reads the real name from `word/styles.xml`. Heading styles differing only by
   spaces and hyphens can't be told apart; they get no name and the build warns.
@@ -289,6 +332,16 @@ Open issues:
     the browser's scroll anchoring move the page, so it was dropped.
   - Pinned elements contain their children's margins (`site.css`), because GSAP fixes their
     height.
+- **Animate internals:** each member's animation is a paused GSAP `fromTo` tween, moved by
+  `watch()`'s progress, so jumps, warnings and `?scrolldebug` work as for `Log` and `Pin`.
+  `fromTo` applies the first values at once, so they hold before the range. `autoRound:
+  false` stops GSAP rounding `px` values to whole pixels, which made slow backgrounds step.
+  Values are rebuilt from parsed numbers before reaching GSAP. Which properties a node has
+  animated is kept in a `WeakMap`, for the once-per-property rule.
+- **GSAP's leftover globals:** ScrollTrigger tweens the window's scroll position, which leaves
+  `gsapVersions`, `_gsap` (a GSAP cache object, not `gsap`), `_scrollTop` and `_scrollLeft`
+  on `window`, on every page with the runtime, before and after `Animate()`. `gsap` and
+  `ScrollTrigger` themselves never appear. They can't be removed without breaking GSAP.
 - **Positioned elements in scroll wrappers:** an absolutely positioned element inside an
   `overflow-x: auto` wrapper escapes it unless the wrapper is positioned.
 - **Word temporary files:** `~$*` and `~WRL*.tmp` are git-ignored and must never trigger builds.
@@ -314,8 +367,10 @@ Open issues:
    newest first. Search is Fuse.js over title, subtitle and keywords (the docx Tags property),
    using a separate `output/search.json`. Typing, not focus, switches to the search view.
 2. **Incremental builds:**
-   - Rebuild a page only when the hash of its inputs changes: the docx, CSS, JS,
-     `index.json`, the template, the filter and the Pandoc version. `build/site/` is copied, not
+   - Rebuild a page only when the hash of its inputs changes: the docx, CSS or Sass, JS,
+     `index.json`, the template, the filter and the Pandoc version. For a `.scss` page, also
+     the Sass version, `build/sass/` and any partials it uses (Sass's `loadedUrls` lists
+     them). `build/site/` is copied, not
      hashed per page.
    - Delete output from pages that have been removed or renamed, and assets removed from
      `assets`.
@@ -334,14 +389,14 @@ Open issues:
      the closed-up version still needs a phone check.
    - Sections and character styles can't be pinned: a pinned section breaks the `main > section`
      column CSS through GSAP's `pin-spacer`.
-   - Next: `Animate()`, starting with background position (see the design decision). Done:
-     `assets` in `index.json`; the `animate-demo` prototype, checked on the user's phone.
-     Top-level sections are full width (see the width decision). Still to do: draft the API
-     as README text, including the `cover` warning and the `auto 120%` recipe, and how a
-     page's stylesheet styles a section (full width, or a column-width panel); the
-     runtime; replace the
-     demo's direct GSAP script with `Animate()`, and add a dropped pin; testing; docs.
-     Animations on the same range as a pin come through `Animate()` too.
+   - `Animate()` with `backgroundX` and `backgroundY` (see the design decision). Done:
+     `assets` in `index.json`; the `animate-demo` prototype, checked on the user's phone;
+     full-width top-level sections; the README (API, `cover` warning, `auto 120%` recipe,
+     `section.` selectors, column-width panels); the runtime, tested in a scratch page at
+     all six widths (accuracy, steps, jumps, every error message, alongside a dropped pin).
+     Next: replace `animate-demo`'s direct GSAP script with `Animate()`, add a dropped pin,
+     and check on the user's phone. Animations on the same range as a pin come through
+     `Animate()` too: pass the same `{ start, end }` or trigger.
    - Later: several background layers, a 3D crawl, and animating parts inside SVGs.
    - Open: middle pins (`"ecenter vcenter"`) work poorly with drop zones, since they hide the
      text beneath them before they start (see the design decision); whether pins with `end`

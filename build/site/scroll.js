@@ -47,6 +47,16 @@
 //     drop: { after: Page.Section("Kidney Scene") },
 //   });
 //
+// Animate() moves properties of each member in step with scrolling through a range, from a
+// first value to a second. The page's stylesheet sets the look, such as a section's
+// background; the script only moves it:
+//
+//   Page.Section("Kidney Scene").Animate({
+//     start: "etop vbottom",
+//     end: "ebottom vtop",
+//     backgroundY: ["0%", "100%"],
+//   });
+//
 // The default edges are "etop vcenter" to "ebottom vcenter": while the middle of the viewport
 // is over the anchor.
 //
@@ -424,6 +434,67 @@ function parseEnds(who, options, anchored) {
   return start && end ? { start, end } : null;
 }
 
+// Animation
+
+// The properties Animate() can change. The names are the runtime's own, not GSAP's or CSS's,
+// so GSAP can be replaced without breaking lessons. Each takes [from, to], two strings in one
+// of the listed units.
+const PROPERTIES = Object.freeze({
+  backgroundX: { css: "backgroundPositionX", units: ["%", "px"] },
+  backgroundY: { css: "backgroundPositionY", units: ["%", "px"] },
+});
+
+// Options of Animate() that set its range. Every other option is a property.
+const RANGE_KEYS = ["start", "end", "trigger"];
+
+const VALUE = /^(-?\d+(?:\.\d+)?)([a-z%]*)$/;
+
+// The properties each element has had animated, by Word style node. Each property of an
+// element can be animated once, for now: two animations of it would fight over its value.
+const animated = new WeakMap();
+
+// Reads Animate()'s properties. Returns [{ name, css, from, to }], with values rebuilt from
+// the parsed numbers, so nothing from the page reaches GSAP unchecked. A property that can't
+// be used is reported and left out.
+function parseProperties(who, options) {
+  const properties = [];
+  const names = Object.keys(PROPERTIES).join(", ");
+  for (const [name, value] of Object.entries(options)) {
+    if (RANGE_KEYS.includes(name)) {
+      continue;
+    }
+    if (!Object.hasOwn(PROPERTIES, name)) {
+      console_.error(`${who}: unknown property ${JSON.stringify(name)}, ignored. Properties: ${names}`);
+      continue;
+    }
+    const { css, units } = PROPERTIES[name];
+    const example = `such as ${name}: ["0${units[0]}", "100${units[0]}"]`;
+    if (!Array.isArray(value) || value.length !== 2) {
+      console_.error(`${who}: ${name} takes [from, to], ${example}, so it is ignored`);
+      continue;
+    }
+    const parsed = value.map((v) => (typeof v === "string" ? VALUE.exec(v.trim()) : null));
+    const bad = parsed.findIndex((match) => !match || !units.includes(match[2]));
+    if (bad !== -1) {
+      console_.error(
+        `${who}: ${name} value ${String(JSON.stringify(value[bad]))} must be a number with a unit, ` +
+          `${units.join(" or ")}, as a string, ${example}, so it is ignored`
+      );
+      continue;
+    }
+    const [from, to] = parsed;
+    if (from[2] !== to[2]) {
+      console_.error(
+        `${who}: ${name} values ${JSON.stringify(value[0])} and ${JSON.stringify(value[1])} ` +
+          `must use the same unit, so it is ignored`
+      );
+      continue;
+    }
+    properties.push({ name, css, from: `${Number(from[1])}${from[2]}`, to: `${Number(to[1])}${to[2]}` });
+  }
+  return properties;
+}
+
 // Watching
 
 const BEFORE = 0;
@@ -759,6 +830,108 @@ class Collection {
         pin: member.node,
         pinSpacing: false,
       });
+    });
+    return this;
+  }
+
+  // Changes properties of each member in step with scrolling through its range: each property
+  // has its first value at the start, its second at the end, and moves evenly between them.
+  // Before the range it keeps its first value, and after it, its second. The page's stylesheet
+  // decides how things look; this only moves them:
+  //
+  //   Page.Section("Kidney Scene").Animate({
+  //     start: "etop vbottom",
+  //     end: "ebottom vtop",
+  //     backgroundY: ["0%", "100%"],
+  //   });
+  //
+  // The range is { start, end } as for Log(), with each member as the default anchor, or
+  // { trigger } with a trigger made by Page.Trigger(), shared by every member. Every other
+  // option is a property, from PROPERTIES.
+  Animate(options = {}) {
+    const who = "Animate()";
+    if (
+      options === null ||
+      typeof options !== "object" ||
+      options instanceof Collection ||
+      options instanceof Trigger
+    ) {
+      console_.error(
+        `${who}: takes options such as { start, end, backgroundY: ["0%", "100%"] }, ` +
+          `or { trigger, backgroundY: ["0%", "100%"] }, so nothing is animated`
+      );
+      return this;
+    }
+    const properties = parseProperties(who, options);
+    if (properties.length === 0) {
+      // A property that was given but couldn't be used has been reported already.
+      if (Object.keys(options).every((key) => RANGE_KEYS.includes(key))) {
+        console_.error(`${who}: no properties to animate, such as backgroundY: ["0%", "100%"]`);
+      }
+      return this;
+    }
+
+    // Makes the trigger for the member at an index, or returns null if there is none.
+    let triggerFor;
+    if (options.trigger !== undefined) {
+      if (!(options.trigger instanceof Trigger)) {
+        console_.error(`${who}: trigger must be made by Page.Trigger(), so nothing is animated`);
+        return this;
+      }
+      if (options.start !== undefined || options.end !== undefined) {
+        console_.error(
+          `${who}: takes trigger, or start and end, not both. The trigger sets the range, ` +
+            `so start and end are ignored`
+        );
+      }
+      if (this.#members.length === 0) {
+        console_.log("Animate: nothing to animate");
+      }
+      triggerFor = () => options.trigger;
+    } else {
+      const triggers = this.#triggers("Animate", { start: options.start, end: options.end });
+      triggerFor = (member, i) => triggers[i] ?? null;
+    }
+
+    this.#members.forEach((member, i) => {
+      const done = animated.get(member.node) ?? new Set();
+      const fresh = properties.filter((property) => {
+        if (done.has(property.name)) {
+          console_.error(
+            `${who}: ${member.label} already animates ${property.name}, and each property can ` +
+              `be animated once, so this one is ignored`
+          );
+          return false;
+        }
+        return true;
+      });
+      const trigger = triggerFor(member, i);
+      const ends = trigger && endsOf(trigger);
+      if (fresh.length === 0 || !ends) {
+        return;
+      }
+      for (const property of fresh) {
+        done.add(property.name);
+      }
+      animated.set(member.node, done);
+
+      // A paused tween, moved to the reader's progress through the range. It never leaves this
+      // module. fromTo applies the first values at once, so they hold before the range starts.
+      const from = {};
+      // GSAP rounds pixel values to whole pixels unless told not to, which moves a slow
+      // background in visible steps.
+      const to = { ease: "none", paused: true, autoRound: false };
+      for (const property of fresh) {
+        from[property.css] = property.from;
+        to[property.css] = property.to;
+      }
+      const tween = gsap.fromTo(member.node, from, to);
+      watch(
+        `Animate ${member.label}`,
+        ends,
+        { enter() {}, leave() {}, progress: (value) => tween.progress(value) },
+        warnerOf(trigger)
+      );
     });
     return this;
   }

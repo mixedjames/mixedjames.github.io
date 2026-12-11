@@ -1,0 +1,176 @@
+// Mixins for page stylesheets. A page's .scss file uses them with:
+//
+//   @use "page" as *;
+//
+// They let a stylesheet name parts of a lesson by their Word style names, as page scripts do
+// with Page.Section() and Page.Element(), and give common layouts a name. Pandoc's markup is
+// known only here, so if it changes, this file changes and lessons don't.
+//
+// Build-time only: the build puts build/sass/ on Sass's load path, and nothing here is copied
+// to output/. Each mixin's comment shows the CSS it produces.
+
+@use "sass:meta";
+@use "sass:string";
+
+// The attribute selector for a Word style name, such as [data-word-style="Key Point"]. The
+// build's filter writes data-word-style with the exact name. `who` names the calling mixin in
+// the error message.
+@function -word-style($name, $who) {
+  @if meta.type-of($name) != "string" or string.length($name) == 0 {
+    @error "#{$who}() needs a Word style name in quotes, such as #{$who}(\"Kidney Scene\"), not #{meta.inspect($name)}";
+  }
+  @return "[data-word-style=#{meta.inspect(string.quote($name))}]";
+}
+
+// Every section whose heading has this Word style, at any heading level, like
+// Page.Section(). The section is the heading and everything after it, up to the next heading
+// of the same or a higher level.
+//
+//   @include section("Kidney Scene") { … }
+//   → main section[data-word-style="Kidney Scene"] { … }
+//
+// Its specificity equals the site's own rule for sections, and the page's stylesheet comes
+// later, so a page can override the site's column padding. Inside another section() or
+// element(), it finds only sections within that one.
+@mixin section($name) {
+  $selector: -word-style($name, "section");
+  @if & {
+    section#{$selector} {
+      @content;
+    }
+  } @else {
+    main section#{$selector} {
+      @content;
+    }
+  }
+}
+
+// Every paragraph, character or table style, or heading, with this Word style, like
+// Page.Element(). A custom heading style's name finds the heading itself, not its section.
+//
+//   @include element("Key Point") { … }
+//   → main :not(section)[data-word-style="Key Point"] { … }
+//
+// Inside a section(), it finds only elements within that section.
+@mixin element($name) {
+  $selector: -word-style($name, "element");
+  @if & {
+    :not(section)#{$selector} {
+      @content;
+    }
+  } @else {
+    main :not(section)#{$selector} {
+      @content;
+    }
+  }
+}
+
+// At least one screen tall, and taller if the content needs it, as the title page is. svh is
+// the screen's height with the browser's toolbars showing, so nothing jumps as they hide; vh
+// is the fallback for older browsers. Doesn't centre: add centred-vertically or centred.
+@mixin full-screen {
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100svh;
+}
+
+// Centres the content up and down within the section's height. It only shows when the
+// section is taller than its content, as with full-screen.
+//
+// align-content on an ordinary block keeps the normal flow, so the spaces between paragraphs
+// stay as they are; flexbox would stop their margins from collapsing. Browsers from before
+// 2024 leave the content at the top. The top margin of the first child, and the bottom margin
+// of the last, are trimmed so the content sits in the true centre. They are trimmed three
+// levels down, because the content's outer margins now stay inside the section: in a list
+// at the end, the last item's paragraph has a margin of its own.
+@mixin centred-vertically {
+  align-content: center;
+
+  > :first-child,
+  > :first-child > :first-child,
+  > :first-child > :first-child > :first-child {
+    margin-top: 0;
+  }
+
+  > :last-child,
+  > :last-child > :last-child,
+  > :last-child > :last-child > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+// Centres each line of text, including captions, and anything narrower than the column, such
+// as an image or a table. Table cells stay left-aligned, so columns still line up, and so do
+// list items, within a list centred as a block.
+@mixin centred-horizontally {
+  text-align: center;
+
+  figcaption,
+  caption {
+    text-align: center;
+  }
+
+  figure img,
+  table {
+    margin-inline: auto;
+  }
+
+  // A list is centred as a block, with its items left-aligned, so the numbers and bullets
+  // still line up. Sublists keep their usual indent within it.
+  ul,
+  ol {
+    width: fit-content;
+    margin-inline: auto;
+    text-align: left;
+  }
+
+  li > ul,
+  li > ol {
+    width: auto;
+    margin-inline: 0;
+  }
+}
+
+// Centres the content both ways: centred-vertically and centred-horizontally together.
+// Written out rather than including both, which would repeat the section's rule in the CSS.
+@mixin centred {
+  align-content: center;
+  text-align: center;
+
+  > :first-child,
+  > :first-child > :first-child,
+  > :first-child > :first-child > :first-child {
+    margin-top: 0;
+  }
+
+  > :last-child,
+  > :last-child > :last-child,
+  > :last-child > :last-child > :last-child {
+    margin-bottom: 0;
+  }
+
+  figcaption,
+  caption {
+    text-align: center;
+  }
+
+  figure img,
+  table {
+    margin-inline: auto;
+  }
+
+  // A list is centred as a block, with its items left-aligned, so the numbers and bullets
+  // still line up. Sublists keep their usual indent within it.
+  ul,
+  ol {
+    width: fit-content;
+    margin-inline: auto;
+    text-align: left;
+  }
+
+  li > ul,
+  li > ol {
+    width: auto;
+    margin-inline: 0;
+  }
+}

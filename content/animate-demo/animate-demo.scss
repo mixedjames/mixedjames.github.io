@@ -1,27 +1,40 @@
+@use "page" as *;
+
 /* Temporary demo. Each scene section gets its background here; the script only moves it. */
 
+// A uniform scrim as the first layer keeps the text readable. Moving it changes nothing.
+$scrim: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.55));
+
 /* Sections span the screen already; this only adds space above and below the text. */
-#gotcha, #gentle, #stronger, #pan, #texture {
+#gotcha, #gentle, #stronger, #texture {
   padding-block: 3rem;
 }
 
-/* A uniform scrim as the first layer keeps the text readable. Moving it changes nothing. */
-#gotcha, #pan {
-  background-image: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.55)), url(landscape.jpg);
+#gotcha {
+  background-image: $scrim, url(landscape.jpg);
   background-size: cover;
 }
 #gentle, #panel {
-  background-image: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.55)), url(landscape.jpg);
+  background-image: $scrim, url(landscape.jpg);
   background-size: auto 120%;
 }
 #stronger {
-  background-image: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.55)), url(landscape.jpg);
+  background-image: $scrim, url(landscape.jpg);
   background-size: auto 140%;
 }
 #texture {
   background-image: url(texture.png);
   background-color: #182532;
 }
+
+/* The pan scene is found by its Word heading style, "Pan Heading", rather than by the id
+   Pandoc makes from its heading text. */
+@include section("Pan Heading") {
+  padding-block: 3rem;
+  background-image: $scrim, url(landscape.jpg);
+  background-size: cover;
+}
+
 /* A column-width panel instead of a full-width scene. */
 #panel {
   max-width: var(--measure);

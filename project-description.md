@@ -125,6 +125,22 @@ hosted locally in `site/fonts/` rather than loaded from Google.
 Custom Word styles become CSS classes so that page stylesheets can address them. Custom
 heading styles must be based on a built-in heading style.
 
+## Page stylesheets
+
+A page's stylesheet is either plain CSS (`.css`), inlined as it is, or Sass (`.scss`), which the
+build compiles into readable CSS before inlining it; the one `style` field takes either, by
+extension. Sass comes from the `sass` npm package, pinned to an exact version: the project's
+only npm dependency.
+
+The site provides Sass mixins (`build/sass/`, used only by the build) so that stylesheets, like
+scripts, find parts of a lesson by Word style name rather than by Pandoc's markup:
+`section("Kidney Scene")` and `element("Key Point")`. They match on the exact style name that
+the build's filter records in the HTML, so if Pandoc's output changes, only the filter and the
+mixins change, not the lessons. Layout mixins give common layouts a name: `full-screen`, and
+`centred-vertically`, `centred-horizontally` and `centred`.
+
+A Sass error stops the build before anything is written, as a mistake in `index.json` does.
+
 ## Page scripts
 
 Scroll-triggered behaviour is written in each page's own script, using a small interface,
@@ -151,9 +167,15 @@ The runtime uses GSAP and its ScrollTrigger plugin, vendored at a pinned version
 private to the runtime, so lessons depend only on `Page` and the library can be upgraded or
 replaced. Page scripts run as ES modules, after the runtime.
 
-The first action, `Log()`, writes progress through a trigger's range to the console. Pinning
-comes next. Pinned elements will always be overlaid on the page and never push later content
-down.
+The actions are `Log()`, which writes progress through a trigger's range to the console;
+`Pin()`, which holds an element on screen, overlaid on the page and never pushing later content
+down; and `Animate()`, which moves properties of an element in step with scrolling through a
+range, from a first value to a second. The page's stylesheet sets the look, such as a section's
+background, and the script only moves it. `Animate()` accepts only properties on its own list,
+starting with background position, so GSAP's names never become part of a lesson.
+
+Top-level sections span the full width of the screen, with their content in the text column,
+so a section's background fills the screen.
 
 Pandoc drops the "Figure 1" and "Table 1" labels from Word captions, so the build regenerates
 them as real text, numbered in document order.

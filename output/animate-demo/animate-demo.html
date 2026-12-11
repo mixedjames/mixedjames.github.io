@@ -7,29 +7,39 @@
   <link rel="stylesheet" href="../site/site.css">
 <style>
 /* Temporary demo. Each scene section gets its background here; the script only moves it. */
-
 /* Sections span the screen already; this only adds space above and below the text. */
-#gotcha, #gentle, #stronger, #pan, #texture {
+#gotcha, #gentle, #stronger, #texture {
   padding-block: 3rem;
 }
 
-/* A uniform scrim as the first layer keeps the text readable. Moving it changes nothing. */
-#gotcha, #pan {
-  background-image: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.55)), url(landscape.jpg);
+#gotcha {
+  background-image: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)), url(landscape.jpg);
   background-size: cover;
 }
+
 #gentle, #panel {
-  background-image: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.55)), url(landscape.jpg);
+  background-image: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)), url(landscape.jpg);
   background-size: auto 120%;
 }
+
 #stronger {
-  background-image: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.55)), url(landscape.jpg);
+  background-image: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)), url(landscape.jpg);
   background-size: auto 140%;
 }
+
 #texture {
   background-image: url(texture.png);
   background-color: #182532;
 }
+
+/* The pan scene is found by its Word heading style, "Pan Heading", rather than by the id
+   Pandoc makes from its heading text. */
+main section[data-word-style="Pan Heading"] {
+  padding-block: 3rem;
+  background-image: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)), url(landscape.jpg);
+  background-size: cover;
+}
+
 /* A column-width panel instead of a full-width scene. */
 #panel {
   max-width: var(--measure);
@@ -45,30 +55,39 @@
   clip-path: inset(0);
   background-image: none !important;
 }
+
 .t::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   background: inherit;
-  background-image: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.55)), url(landscape.jpg) !important;
+  background-image: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)), url(landscape.jpg) !important;
   background-size: cover;
   will-change: transform;
   transform: translateY(var(--shift, 0px));
 }
-#gentle.t::before, #panel.t::before { top: -20%; }
-#stronger.t::before { top: -40%; }
+
+#gentle.t::before, #panel.t::before {
+  top: -20%;
+}
+
+#stronger.t::before {
+  top: -40%;
+}
 
 /* Reduced-motion note: three options. Normally shown only with prefers-reduced-motion. */
 .motion-note {
   color: var(--muted, #9a9a9a);
 }
+
 .motion-note.a {
   margin-top: 1.5rem;
   text-align: center;
   font-style: italic;
   font-size: 0.85rem;
 }
+
 .motion-note.b {
   position: absolute;
   left: var(--gutter);
@@ -81,6 +100,7 @@
   gap: 0.4rem;
   align-items: center;
 }
+
 .motion-note.b svg {
   flex: none;
   width: 1rem;
@@ -90,6 +110,7 @@
   stroke-width: 1.6;
   stroke-linecap: round;
 }
+
 .motion-note.c {
   position: absolute;
   top: 0;
@@ -153,8 +174,8 @@
 <p>A plain section between the scenes, for contrast.</p>
 <p>The kidney filters about 180 litres of plasma a day, yet returns almost all of it. Most of the work happens quietly, in a million nephrons working in parallel, each one adjusting what it keeps and what it lets go.</p>
 </section>
-<section id="pan" class="level2">
-<h2>Pan</h2>
+<section id="pan" class="level2 pan-heading" data-word-style="Pan Heading">
+<h2 class="pan-heading" data-word-style="Pan Heading">Pan</h2>
 <p>Horizontal pan. background-size: cover, and backgroundX runs from 0% to 100%. On a phone the section is narrower than the image’s proportions, so the image is wider than the section and can pan sideways.</p>
 <p>The kidney filters about 180 litres of plasma a day, yet returns almost all of it. Most of the work happens quietly, in a million nephrons working in parallel, each one adjusting what it keeps and what it lets go.</p>
 <p>Sodium sets the pace. Where sodium goes, water tends to follow, and the rest of the tubule is arranged around that simple fact. Each segment has its own transporters, and each responds to its own hormones.</p>

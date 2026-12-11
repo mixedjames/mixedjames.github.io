@@ -4,5 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "node build/build.mjs"
+  },
+  "dependencies": {
+    "sass": "1.109.0"
   }
 }

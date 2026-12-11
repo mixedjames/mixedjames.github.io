@@ -16,6 +16,9 @@ const templates = {
   home: path.join(root, "build", "home.html"),
 };
 const filter = path.join(root, "build", "word.lua");
+// The site's Sass mixins, which a page's .scss stylesheet can @use. Build-time only: nothing
+// here is copied to output/.
+const sassDir = path.join(root, "build", "sass");
 // Shared files (the site stylesheet and fonts), copied as-is to output/site/.
 const siteDir = path.join(root, "build", "site");
 const siteOutDir = path.join(outputDir, "site");
@@ -131,6 +134,9 @@ async function readConfig(dir) {
     }
   }
   if (path.extname(config.source) !== ".docx") fail(`"source" must be a .docx file`);
+  if ("style" in config && ![".css", ".scss"].includes(path.extname(config.style))) {
+    fail(`"style" must be a .css or .scss file`);
+  }
   if (path.basename(config.output) !== config.output || path.extname(config.output) !== ".html") {
     fail(`"output" must be a plain filename ending in .html`);
   }
@@ -156,8 +162,60 @@ async function readConfig(dir) {
   return config;
 }
 
-// Builds a page or the home page. extraArgs are passed to Pandoc as they are.
-async function buildPage(dir, config, extraArgs = []) {
+// Sass, loaded the first time a page needs it, so that pages with plain CSS build without it.
+let sass;
+
+// The page's stylesheet as CSS, or null if it has none. A .css file is used as it is; a .scss
+// file is compiled with Sass. Called while checking, before anything is written, so a Sass
+// error stops the build with the output untouched.
+async function readStyle(dir, config) {
+  if (!config.style) return null;
+  const file = path.join(dir, config.style);
+  if (path.extname(file) === ".css") return readFile(file, "utf8");
+
+  if (!sass) {
+    try {
+      sass = await import("sass");
+    } catch {
+      throw new ContentError(`${path.relative(root, file)} needs Sass, which isn't installed: run npm ci`);
+    }
+  }
+
+  // Where a Sass message points, such as content/renal/scene.scss:12:3. The file may be a
+  // partial the stylesheet uses. Errors and most warnings give a span; @warn gives only a
+  // stack, whose first line is "<path relative to the working directory> <line>:<column> …".
+  const where = ({ span, stack }) => {
+    if (span?.url) {
+      return `${path.relative(root, fileURLToPath(span.url))}:${span.start.line + 1}:${span.start.column + 1}`;
+    }
+    const top = stack?.match(/^(.+?) (\d+):(\d+) /);
+    if (top) return `${path.relative(root, path.resolve(top[1]))}:${top[2]}:${top[3]}`;
+    return path.relative(root, file);
+  };
+  // Sass's messages can run over several lines; the build's are one line each.
+  const oneLine = (message) => message.replace(/\s+/g, " ").trim();
+
+  try {
+    const result = sass.compile(file, {
+      style: "expanded", // Readable output, never minified.
+      charset: false, // No @charset or byte order mark, which mean nothing inside <style>.
+      sourceMap: false,
+      loadPaths: [sassDir],
+      logger: {
+        warn: (message, options) => console.warn(`warning: ${where(options)}: ${oneLine(message)}`),
+        debug: (message, options) => console.warn(`debug: ${where(options)}: ${oneLine(message)}`),
+      },
+    });
+    return `${result.css}\n`;
+  } catch (error) {
+    if (!(error instanceof sass.Exception)) throw error;
+    throw new ContentError(`${where(error)}: ${oneLine(error.sassMessage)}`);
+  }
+}
+
+// Builds a page or the home page. css is the page's stylesheet, from readStyle(). extraArgs
+// are passed to Pandoc as they are.
+async function buildPage(dir, config, css, extraArgs = []) {
   const outDir = path.join(outputDir, path.relative(contentDir, dir));
   const includes = await mkdtemp(path.join(tmpdir(), "mixedjames-"));
 
@@ -187,8 +245,7 @@ async function buildPage(dir, config, extraArgs = []) {
     args.push(`--variable=siteroot:${toRoot ? `${toRoot}/` : ""}`);
 
     // The template links the site stylesheet first, so page styles can override it.
-    if (config.style) {
-      const css = await readFile(path.join(dir, config.style), "utf8");
+    if (css !== null) {
       const file = path.join(includes, "style.html");
       await writeFile(file, `<style>\n${css}</style>\n`);
       args.push(`--include-in-header=${file}`);
@@ -322,11 +379,12 @@ for (const dir of pageDirs) {
   }
 }
 
-// Read and check every index.json before writing anything, so that a mistake in one leaves the
-// output untouched.
+// Read and check every index.json, and every stylesheet, before writing anything, so that a
+// mistake in one leaves the output untouched.
 const configs = [];
 for (const dir of pageDirs) {
-  configs.push({ dir, config: await readConfig(dir) });
+  const config = await readConfig(dir);
+  configs.push({ dir, config, css: await readStyle(dir, config) });
 }
 
 // Replace rather than merge, so that files removed from build/site/ disappear from output.
@@ -335,9 +393,9 @@ await cp(siteDir, siteOutDir, { recursive: true });
 console.log(`copied ${path.relative(root, siteOutDir)}/`);
 
 const summaries = [];
-for (const { dir, config } of configs) {
+for (const { dir, config, css } of configs) {
   if (config.type !== "page") continue;
-  await buildPage(dir, config);
+  await buildPage(dir, config, css);
   summaries.push(await summarisePage(dir, config));
 }
 const pages = summaries.sort(byNewest);
@@ -345,6 +403,6 @@ const pages = summaries.sort(byNewest);
 await writeSearchIndex(pages);
 
 // The home page comes last, because it lists every other page.
-for (const { dir, config } of configs) {
-  if (config.type === "home") await buildPage(dir, config, homeListArgs(pages));
+for (const { dir, config, css } of configs) {
+  if (config.type === "home") await buildPage(dir, config, css, homeListArgs(pages));
 }

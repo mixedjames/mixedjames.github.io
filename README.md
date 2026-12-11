@@ -10,7 +10,12 @@ static site to `./output`, which is committed and published by GitHub Pages.
 - [Pandoc](https://pandoc.org) 3.x
 - [Node.js](https://nodejs.org) 20 or later
 
-There are no npm dependencies, so there is nothing to install.
+The only npm dependency is [Sass](https://sass-lang.com), pinned to an exact version in
+`package.json`. Install it once, and again whenever `package-lock.json` changes:
+
+```sh
+npm ci
+```
 
 ## Building
 
@@ -48,7 +53,7 @@ Create a directory anywhere under `./content` and put an `index.json` in it:
 | `type` | Yes | Must be `"page"`. |
 | `source` | Yes | The Word document, relative to this directory. |
 | `output` | Yes | The output filename. A plain filename, with no directories. |
-| `style` | No | A stylesheet, inlined into the page. It comes after the link to the site stylesheet, so it can override it. |
+| `style` | No | A stylesheet, inlined into the page. It comes after the link to the site stylesheet, so it can override it. Either plain CSS (`.css`), used as it is, or [Sass](https://sass-lang.com) (`.scss`), compiled by the build. A Sass error stops the build with one line giving the file, line and column. |
 | `script` | No | A script, inlined at the end of the page as a module, so it runs in strict mode. It runs after the `Page` runtime, which it can use. |
 | `date` | No | The date the page was written, as `YYYY-MM-DD`. Pages are listed newest first. An undated page is listed last, and the build warns about it. |
 | `assets` | No | A list of files the page's stylesheet or script uses, such as background images, copied beside the page. See [Assets](#assets). |
@@ -119,6 +124,9 @@ still works.
   a named style instead and colour it in the page's stylesheet.
 - **Custom styles:** paragraph and character styles become CSS classes, so `My Key Point`
   becomes `.my-key-point`. A custom heading style must be based on a built-in heading style.
+  Its class is on both the heading and its section, so `section.kidney-scene` styles the
+  whole section. In a Sass stylesheet, use the Word name instead: see
+  [Page stylesheets](#page-stylesheets).
 - **Footnotes and endnotes:** not supported yet. They are listed plainly at the end of the
   page, and the build warns. Sidenotes will be redesigned later.
 - **Captions:** use Word's Insert Caption. Figures and tables are numbered automatically.
@@ -126,6 +134,77 @@ still works.
 - **Equations:** use Word's equation editor.
 
 Word's temporary files (`~$*.docx`, `~WRL*.tmp`) are ignored by git.
+
+## Page stylesheets
+
+A page's stylesheet (the `style` field in `index.json`) is either plain CSS, ending `.css`, or
+[Sass](https://sass-lang.com), ending `.scss`. Plain CSS is used as it is. Sass is compiled by
+the build into readable CSS, and can use the site's mixins, which find parts of the lesson by
+their Word style names, as page scripts do. That way a stylesheet doesn't depend on the HTML
+that Pandoc generates.
+
+Start a Sass stylesheet with:
+
+```scss
+@use "page" as *;
+```
+
+### Styling by Word name
+
+```scss
+@include section("Kidney Scene") { … }   // every section with that heading style
+@include element("Key Point") { … }      // every element in that paragraph, character or table style
+@include element("Kidney Scene") { … }   // the heading itself, not its section
+```
+
+Names match exactly, as in [Naming things in Word](#naming-things-in-word): capitals, spaces and
+all, in quotes. Inside a `section()`, `element()` and `section()` find only things within that
+section:
+
+```scss
+@include section("Kidney Scene") {
+  padding-block: 3rem;
+
+  @include element("Key Point") {
+    color: var(--accent);
+  }
+}
+```
+
+A `section()` rule can override the site's own section styles, such as the column padding, so a
+page can turn a section into a column-width panel (see [Moving backgrounds](#moving-backgrounds)).
+
+### Layout
+
+These go inside a `section()`:
+
+| Mixin | What it does |
+|---|---|
+| `full-screen` | Makes the section at least one screen tall, and taller if its content needs it, as the title page is. It doesn't centre the content. |
+| `centred-vertically` | Centres the content up and down within the section. It only shows when the section is taller than its content, as with `full-screen`. |
+| `centred-horizontally` | Centres each line of text, including captions, and images and tables narrower than the column. Table cells stay left-aligned. A list is centred as a block, with its items left-aligned so the numbers or bullets line up. |
+| `centred` | Both kinds of centring. |
+
+```scss
+@include section("Chapter Opener") {
+  @include full-screen;
+  @include centred;
+}
+```
+
+### Other Sass features
+
+- Anything Sass allows works too: variables, your own mixins, and partials (files whose names
+  start with `_`) in the page's directory, used with `@use "name";`. `@use` lines come first.
+- Plain CSS still works inside a `.scss` file, including the classes the build gives Word
+  styles, such as `.my-key-point`.
+- A mistake stops the build with one line giving the file, line and column, as in
+  `error: content/renal/scene.scss:12:3: Undefined mixin.` Sass's warnings are shown the same
+  way, and the build carries on.
+- Sass may rewrite some values in an equivalent form, such as `rgb(0 0 0 / 0.55)` as
+  `rgba(0, 0, 0, 0.55)`.
+
+[`content/animate-demo/`](content/animate-demo/) uses a Sass stylesheet.
 
 ## Page scripts
 
@@ -171,8 +250,10 @@ chained.
 | `collection.Pin(trigger)` | Holds one element still on screen for the trigger's range. |
 | `collection.Pin({ start, end })` | The same, with a trigger for each member. |
 | `collection.Pin({ start, drop })` | Holds one element from the start until it lands in a drop zone. |
+| `collection.Animate({ start, end, ...properties })` | Changes properties of each member as the reader scrolls through its own trigger's range. |
+| `collection.Animate({ trigger, ...properties })` | The same, for every member on one trigger made with `Page.Trigger()`. |
 
-See [Pinning](#pinning).
+See [Pinning](#pinning) and [Animating](#animating).
 
 ### Triggers
 
@@ -278,6 +359,98 @@ Page.Element("Diagram").Pin({
 - If the page ends before the drop zone reaches the pin, the pin never lands, and the console
   warns. It depends on the screen size, so check at phone and desktop widths.
 
+### Animating
+
+`Animate()` changes a property of each member in step with scrolling: at the start of the range
+the property has its first value, at the end its second, and in between it moves evenly with
+the reader's progress. Scrolling back runs it backwards. Before the range, the property keeps
+its first value; after it, its second.
+
+The page's stylesheet decides how things look. The script only moves them.
+
+```js
+Page.Section("Kidney Scene").Animate({
+  start: "etop vbottom",
+  end: "ebottom vtop",
+  backgroundY: ["0%", "100%"],
+});
+```
+
+`start` and `end` work as in [Triggers](#triggers), with each member as the default anchor.
+`"etop vbottom"` to `"ebottom vtop"` covers the whole time the member is on screen, which suits
+backgrounds. To share one range between several actions, make a trigger and pass it as
+`trigger` instead of `start` and `end`.
+
+Each property takes a pair of values, `[from, to]`. Both must be strings in the same unit.
+
+| Property | Values | What it moves |
+|---|---|---|
+| `backgroundX` | `%` or `px` | The background's horizontal position, as in CSS `background-position-x` |
+| `backgroundY` | `%` or `px` | The background's vertical position, as in CSS `background-position-y` |
+
+More properties will follow. Any other name is an error, and that property is ignored; the
+rest of the animation still runs. A bad value is an error too, and its property is ignored.
+`start`, `end` and `trigger` are never properties.
+
+For now, each property of a member can be animated only once. A second `Animate()` of the same
+property on the same member is an error and is ignored.
+
+#### Moving backgrounds
+
+A section whose heading style is based on Heading 1 spans the full width of the screen, so its
+background fills the screen, while its text stays in the column. Sections under Heading 2 and
+below stay in the column. Style it in the page's stylesheet with
+`section.` and the style's class, as in `section.kidney-scene`. The heading carries the same
+class, so `.kidney-scene` on its own would give the heading a second copy of the background.
+In a Sass stylesheet, `@include section("Kidney Scene") { … }` finds the section by its Word
+name and never matches the heading.
+
+For a background that drifts gently behind the text, make the picture taller than the section
+and move it from top to bottom:
+
+```css
+section.kidney-scene {
+  padding-block: 3rem;
+  /* A dark layer over the picture keeps the text readable. */
+  background-image: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.55)), url(kidney.jpg);
+  background-size: auto 120%;
+  background-position-x: center;
+}
+```
+
+```js
+Page.Section("Kidney Scene").Animate({
+  start: "etop vbottom",
+  end: "ebottom vtop",
+  backgroundY: ["0%", "100%"],
+});
+```
+
+The picture then moves at about 0.9 of the text's speed, at every screen width. `auto 140%`
+gives about 0.8. List the picture in `assets` in `index.json`.
+
+- **Don't use `background-size: cover`.** It sizes the picture to fit the section exactly in
+  one direction, and a percentage position can't move it in that direction. Which direction
+  that is depends on the screen's shape: on a phone, a `cover` background can't move up or
+  down at all, and a sideways pan races across the picture. On a desktop, it's the other way
+  round.
+- **Short, wide sections** can be wider than a picture scaled to `auto 120%`, which then
+  repeats with a visible seam. For a 3:2 picture, that happens when a section is more than
+  about twice as wide as it is tall.
+- **Phones show a narrow slice** of a landscape picture: about a sixth of its width at
+  390px. Choose pictures whose middle works on its own.
+- **Repeating textures** can move by `px` at any size, such as `backgroundY: ["0px", "300px"]`.
+- To keep a section to the column's width, as a panel, override its width and padding in the
+  page's stylesheet:
+
+  ```css
+  section.key-box {
+    max-width: var(--measure);
+    margin-inline: auto;
+    padding: 2rem var(--gutter);
+  }
+  ```
+
 ### Checking
 
 - Open the browser's console to see `Log()` and any warnings or errors, all marked `[Page]`.
@@ -313,6 +486,7 @@ build before committing.
 | `content/` | Page sources: Word documents, `index.json` files, page CSS and JS |
 | `build/build.mjs` | The build script |
 | `build/word.lua` | Pandoc filter that turns Word's output into clean HTML |
+| `build/sass/` | The Sass mixins that page stylesheets use (`_page.scss`). Used only by the build |
 | `build/docx.lua` | Helpers for reading parts of the docx that Pandoc doesn't pass on |
 | `build/summary.lua` | Pandoc writer that summarises a page (title, subtitle, keywords) for the home page and search |
 | `build/site/` | Files shared by every page, copied to `output/site/`: `site.css`, `search.js`, `scroll.js` (the `Page` runtime for page scripts), the fonts and `vendor/` |
@@ -321,6 +495,8 @@ build before committing.
 | `build/home.html` | The HTML template for the home page |
 | `build/head.html` | The `<head>` shared by both templates |
 | `output/` | The generated site, committed and published |
+| `package.json`, `package-lock.json` | The pinned npm dependency (Sass) |
+| `.npmrc` | npm settings: optional dependencies are left out |
 | `.github/workflows/pages.yml` | The publishing workflow |
 
 See [project-description.md](project-description.md) for the design and the plans for later
