@@ -54,7 +54,7 @@ watcher. Repeat builds must give byte-identical output.
 | `content/test/` | Feature test page: formatting, styles, tables, images, notes |
 | `content/non-inferiority-trials/` | A real lesson |
 | `content/pin-demo/` | Temporary demo of `Pin()` with a drop zone, for checking on a phone. `?middle` holds the pin in the middle of the screen instead of at the bottom, to show the open issue with middle pins |
-| `content/animate-demo/` | Temporary prototype of moving section backgrounds, for checking on a phone before `Animate()` exists. Its stylesheet is Sass (`animate-demo.scss`), the first real use of the page mixins: the pan scene is found by its Word heading style, `section("Pan Heading")`; the other scenes still use plain Heading 1 and Pandoc's `#id`s. Its script imports GSAP directly, an exception allowed only because it will be replaced or deleted. `?mode=position` (default), `transform` or `off`; `?note=a`, `b` or `c` shows a reduced-motion note option |
+| `content/animate-demo/` | Temporary demo of `Animate()` moving section backgrounds, for checking on a phone. Six scenes, each with its own Word heading style based on Heading 1 (`Gotcha Heading`, `Gentle Heading`, `Stronger Heading`, `Pan Heading`, `Texture Heading`, `Panel Heading`), styled with the Sass `section()` mixin and moved by `Animate()`: `cover` (the gotcha), the `auto 120%` and `auto 140%` recipes, a `cover` pan, a `px` texture and a column-width panel. A `Pinned Note` paragraph is held at the bottom of the screen and dropped after the Gentle scene. The style names were added to the docx's XML directly |
 | `output/` | Generated and committed. Never edit by hand |
 
 - The `master` branch holds the old 2019 Jekyll site. Never delete it.
@@ -394,15 +394,19 @@ Open issues:
      full-width top-level sections; the README (API, `cover` warning, `auto 120%` recipe,
      `section.` selectors, column-width panels); the runtime, tested in a scratch page at
      all six widths (accuracy, steps, jumps, every error message, alongside a dropped pin).
-     Next: replace `animate-demo`'s direct GSAP script with `Animate()`, add a dropped pin,
-     and check on the user's phone. Animations on the same range as a pin come through
-     `Animate()` too: pass the same `{ start, end }` or trigger.
+     `animate-demo` now uses `Animate()` and a dropped pin, checked at all six widths.
+     Next: the user's phone check of the new demo. Animations on the same range as a pin
+     come through `Animate()` too: pass the same `{ start, end }` or trigger.
    - Later: several background layers, a 3D crawl, and animating parts inside SVGs.
    - Open: middle pins (`"ecenter vcenter"`) work poorly with drop zones, since they hide the
      text beneath them before they start (see the design decision); whether pins with `end`
      should close up their place too; jitter on phones, if it
      appears; the "inside the pin" drop zone check is untested, since only a pinned table
-     can produce it.
+     can produce it; a pin with a fractional height (such as text in a smaller font) is
+     held about 1px too low with a bottom start, so its bottom edge is just off screen,
+     because GSAP gives the held element a height rounded up but its placeholder one rounded
+     to the nearest pixel. It still lands exactly. Seen in `animate-demo` (169.19px tall,
+     held 1.3px low); `pin-demo`'s whole-pixel diagram is held 0.1px off.
    - Checked on Android: ranges stay put as the address bar shows and hides (see the gotcha).
      iPhone is unchecked, because the user has no iPhone. It is expected to behave the same.
    - Open: ranges near the end of a page may never finish. Extra space at the end of the page

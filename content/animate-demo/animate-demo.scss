@@ -1,108 +1,67 @@
 @use "page" as *;
 
-/* Temporary demo. Each scene section gets its background here; the script only moves it. */
+/* Temporary demo. Each scene's background is set here; the script only moves it. Every
+   scene is found by its Word heading style. */
 
-// A uniform scrim as the first layer keeps the text readable. Moving it changes nothing.
+// A uniform dark layer over the picture keeps the text readable. Moving it changes nothing.
 $scrim: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.55));
 
-/* Sections span the screen already; this only adds space above and below the text. */
-#gotcha, #gentle, #stronger, #texture {
+// A full-width scene: sections span the screen already, so this only adds space above and
+// below the text.
+@mixin scene {
   padding-block: 3rem;
+  background-position-x: center;
 }
 
-#gotcha {
+/* background-size: cover, which can't move up or down on a phone. */
+@include section("Gotcha Heading") {
+  @include scene;
   background-image: $scrim, url(landscape.jpg);
   background-size: cover;
 }
-#gentle, #panel {
+
+/* The recipe: a picture taller than the section. */
+@include section("Gentle Heading") {
+  @include scene;
   background-image: $scrim, url(landscape.jpg);
   background-size: auto 120%;
 }
-#stronger {
+
+@include section("Stronger Heading") {
+  @include scene;
   background-image: $scrim, url(landscape.jpg);
   background-size: auto 140%;
 }
-#texture {
-  background-image: url(texture.png);
-  background-color: #182532;
-}
 
-/* The pan scene is found by its Word heading style, "Pan Heading", rather than by the id
-   Pandoc makes from its heading text. */
+/* background-size: cover, panned sideways, so its own x position is set by the script. */
 @include section("Pan Heading") {
   padding-block: 3rem;
   background-image: $scrim, url(landscape.jpg);
   background-size: cover;
 }
 
+@include section("Texture Heading") {
+  @include scene;
+  background-image: url(texture.png);
+  background-color: #182532;
+}
+
 /* A column-width panel instead of a full-width scene. */
-#panel {
+@include section("Panel Heading") {
   max-width: var(--measure);
   margin-inline: auto;
   padding: 2rem var(--gutter);
   border-radius: 0.5rem;
+  background-image: $scrim, url(landscape.jpg);
+  background-size: auto 120%;
+  background-position-x: center;
 }
 
-/* ?mode=transform: the same look as a transformed layer, to compare painting costs. */
-.t {
-  position: relative;
-  isolation: isolate;
-  clip-path: inset(0);
-  background-image: none !important;
-}
-.t::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: inherit;
-  background-image: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.55)), url(landscape.jpg) !important;
-  background-size: cover;
-  will-change: transform;
-  transform: translateY(var(--shift, 0px));
-}
-#gentle.t::before, #panel.t::before { top: -20%; }
-#stronger.t::before { top: -40%; }
-
-/* Reduced-motion note: three options. Normally shown only with prefers-reduced-motion. */
-.motion-note {
-  color: var(--muted, #9a9a9a);
-}
-.motion-note.a {
-  margin-top: 1.5rem;
-  text-align: center;
-  font-style: italic;
+/* The pinned note: solid, so the text it passes over doesn't show through. */
+@include element("Pinned Note") {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+  background: var(--field);
   font-size: 0.85rem;
-}
-.motion-note.b {
-  position: absolute;
-  left: var(--gutter);
-  bottom: 1.4rem;
-  max-width: 60%;
-  font-family: var(--sans, sans-serif);
-  font-size: 0.6rem;
-  line-height: 1.4;
-  display: flex;
-  gap: 0.4rem;
-  align-items: center;
-}
-.motion-note.b svg {
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-}
-.motion-note.c {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  padding: 0.5rem var(--gutter);
-  background: var(--field, #2a2a2a);
-  font-family: var(--sans, sans-serif);
-  font-size: 0.6rem;
-  text-align: center;
 }
