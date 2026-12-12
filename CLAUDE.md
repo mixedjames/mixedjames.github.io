@@ -89,7 +89,10 @@ These are agreed with the user:
   section's side padding, `max(gutter, (100% - measure) / 2)`, not a limit on its children,
   so children keep their own side margins. Anything else directly in `<main>` (such as a drop
   zone between sections) is limited to the column itself. A page wanting a column-width
-  section overrides `max-width`, `margin-inline` and `padding-inline` in its own stylesheet.
+  section overrides `max-width`, `margin-inline` and `padding-inline` in its own stylesheet,
+  with a selector at least as specific as the site's `main > section:not(.title-page)`: the
+  Sass `section()` mixin or `main section.name`. Plain `section.name` loses (measured:
+  the panel stayed 1440px wide).
   Nested sections stay in the column. Adopted December 2026; every page's layout was
   unchanged at all six widths (element positions identical).
 - **Column:** centred at every width, on every page.
@@ -154,8 +157,8 @@ These are agreed with the user:
   - **Animation (agreed and built December 2026):** one general verb, `Animate`, for every
     animated property. Backgrounds are its first use, then transforms, colour and so on.
     - **CSS owns the look, the script owns the motion.** The page stylesheet sets the
-      background (such as `.kidney-scene { background: url(kidney.jpg) … }` on the section
-      Pandoc generates); the script only moves it through a range. No runtime-added layers.
+      background (such as `@include section("Kidney Scene") { background: url(kidney.jpg)
+      … }`); the script only moves it through a range. No runtime-added layers.
     - **Shape:** `Page.Section("Kidney Scene").Animate({ start, end, backgroundY: ["0%",
       "100%"] })`. Range keys (`start`, `end`, `trigger`, and later `ease`) are reserved and no
       property may use them. Flat object versus a separate trigger argument is provisional:
@@ -391,12 +394,14 @@ Open issues:
      column CSS through GSAP's `pin-spacer`.
    - `Animate()` with `backgroundX` and `backgroundY` (see the design decision). Done:
      `assets` in `index.json`; the `animate-demo` prototype, checked on the user's phone;
-     full-width top-level sections; the README (API, `cover` warning, `auto 120%` recipe,
-     `section.` selectors, column-width panels); the runtime, tested in a scratch page at
-     all six widths (accuracy, steps, jumps, every error message, alongside a dropped pin).
-     `animate-demo` now uses `Animate()` and a dropped pin, checked at all six widths.
-     Next: the user's phone check of the new demo. Animations on the same range as a pin
-     come through `Animate()` too: pass the same `{ start, end }` or trigger.
+     full-width top-level sections; the README (API, `cover` warning, `auto 120%` recipe
+     with the `section()` mixin, `main section.name` in plain CSS, column-width panels); the
+     runtime, tested in a scratch page at all six widths (accuracy, steps, jumps, every
+     error message, alongside a dropped pin); `animate-demo` rewritten with `Animate()` and
+     a dropped pin, checked at all six widths and on the user's phone (December 2026).
+     Animations on the same range as a pin come through `Animate()` too: pass the same
+     `{ start, end }` or trigger. Next for animation: more properties when a lesson needs
+     them.
    - Later: several background layers, a 3D crawl, and animating parts inside SVGs.
    - Open: middle pins (`"ecenter vcenter"`) work poorly with drop zones, since they hide the
      text beneath them before they start (see the design decision); whether pins with `end`

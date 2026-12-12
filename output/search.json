@@ -1,5 +1,15 @@
 [
   {
+    "url": "the-story-so-far/the-story-so-far.html",
+    "date": "2026-12-12",
+    "dateText": "12 December 2026",
+    "title": "The Story So Far…",
+    "titleText": "The Story So Far…",
+    "subtitle": "This is a text of how our current setup handles various features",
+    "subtitleText": "This is a text of how our current setup handles various features",
+    "keywords": []
+  },
+  {
     "url": "animate-demo/animate-demo.html",
     "date": "2026-12-06",
     "dateText": "6 December 2026",

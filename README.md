@@ -75,8 +75,8 @@ relative to `index.json` works in the page too:
 "assets": ["kidney.jpg", "images/nephron.png"]
 ```
 
-```css
-.kidney-scene { background-image: url(kidney.jpg); }
+```scss
+@include section("Kidney Scene") { background-image: url(kidney.jpg); }
 ```
 
 Each entry is a path relative to the page's directory, with forward slashes, and can't leave
@@ -124,8 +124,8 @@ still works.
   a named style instead and colour it in the page's stylesheet.
 - **Custom styles:** paragraph and character styles become CSS classes, so `My Key Point`
   becomes `.my-key-point`. A custom heading style must be based on a built-in heading style.
-  Its class is on both the heading and its section, so `section.kidney-scene` styles the
-  whole section. In a Sass stylesheet, use the Word name instead: see
+  Its class is on both the heading and its section, so in plain CSS, `main section.kidney-scene`
+  styles the whole section. In a Sass stylesheet, use the Word name instead: see
   [Page stylesheets](#page-stylesheets).
 - **Footnotes and endnotes:** not supported yet. They are listed plainly at the end of the
   page, and the build warns. Sidenotes will be redesigned later.
@@ -399,19 +399,18 @@ property on the same member is an error and is ignored.
 
 A section whose heading style is based on Heading 1 spans the full width of the screen, so its
 background fills the screen, while its text stays in the column. Sections under Heading 2 and
-below stay in the column. Style it in the page's stylesheet with
-`section.` and the style's class, as in `section.kidney-scene`. The heading carries the same
-class, so `.kidney-scene` on its own would give the heading a second copy of the background.
-In a Sass stylesheet, `@include section("Kidney Scene") { … }` finds the section by its Word
-name and never matches the heading.
+below stay in the column. Give the section its background in the page's stylesheet, found by
+its Word name with the `section()` mixin (see [Page stylesheets](#page-stylesheets)).
 
 For a background that drifts gently behind the text, make the picture taller than the section
 and move it from top to bottom:
 
-```css
-section.kidney-scene {
+```scss
+@use "page" as *;
+
+@include section("Kidney Scene") {
   padding-block: 3rem;
-  /* A dark layer over the picture keeps the text readable. */
+  // A dark layer over the picture keeps the text readable.
   background-image: linear-gradient(rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.55)), url(kidney.jpg);
   background-size: auto 120%;
   background-position-x: center;
@@ -440,16 +439,23 @@ gives about 0.8. List the picture in `assets` in `index.json`.
 - **Phones show a narrow slice** of a landscape picture: about a sixth of its width at
   390px. Choose pictures whose middle works on its own.
 - **Repeating textures** can move by `px` at any size, such as `backgroundY: ["0px", "300px"]`.
-- To keep a section to the column's width, as a panel, override its width and padding in the
-  page's stylesheet:
+- **A column-width panel:** to keep a section to the column's width, override its width and
+  padding:
 
-  ```css
-  section.key-box {
+  ```scss
+  @include section("Key Box") {
     max-width: var(--measure);
     margin-inline: auto;
     padding: 2rem var(--gutter);
   }
   ```
+
+- **In plain CSS**, write `main section.kidney-scene`, with the style's class. Both parts
+  matter: `.kidney-scene` alone also matches the heading, which would get a second copy of
+  the background, and `section.kidney-scene` alone is weaker than the site's own rule for
+  sections, so a panel's padding would be ignored.
+
+[`content/animate-demo/`](content/animate-demo/) shows each of these.
 
 ### Checking
 
