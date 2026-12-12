@@ -1,6 +1,7 @@
 {
   "type": "page",
   "source": "content.docx",
+  "style": "the-story-so-far.scss",
   "output": "the-story-so-far.html",
   "date": "2026-12-12"
 }

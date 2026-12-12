@@ -5,6 +5,52 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Story So Far…</title>
   <link rel="stylesheet" href="../site/site.css">
+<style>
+/* A section that holds focus on its own: at least one screen tall, with its content centred
+   both ways. For major section titles, short quotes and the like. */
+main section[data-word-style="Full Screen Section Marker"] {
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100svh;
+  align-content: center;
+  text-align: center;
+}
+main section[data-word-style="Full Screen Section Marker"] > :first-child,
+main section[data-word-style="Full Screen Section Marker"] > :first-child > :first-child,
+main section[data-word-style="Full Screen Section Marker"] > :first-child > :first-child > :first-child {
+  margin-top: 0;
+}
+main section[data-word-style="Full Screen Section Marker"] > :last-child,
+main section[data-word-style="Full Screen Section Marker"] > :last-child > :last-child,
+main section[data-word-style="Full Screen Section Marker"] > :last-child > :last-child > :last-child {
+  margin-bottom: 0;
+}
+main section[data-word-style="Full Screen Section Marker"] figcaption,
+main section[data-word-style="Full Screen Section Marker"] caption {
+  text-align: center;
+}
+main section[data-word-style="Full Screen Section Marker"] figure img,
+main section[data-word-style="Full Screen Section Marker"] table {
+  margin-inline: auto;
+}
+main section[data-word-style="Full Screen Section Marker"] ul,
+main section[data-word-style="Full Screen Section Marker"] ol {
+  width: fit-content;
+  margin-inline: auto;
+  text-align: left;
+}
+main section[data-word-style="Full Screen Section Marker"] li > ul,
+main section[data-word-style="Full Screen Section Marker"] li > ol {
+  width: auto;
+  margin-inline: 0;
+}
+main section[data-word-style="Full Screen Section Marker"] {
+  padding-block: 3rem;
+  background: var(--field);
+  outline: 1px dashed var(--muted);
+  outline-offset: -1px;
+}
+</style>
 </head>
 <body>
 <main>
@@ -33,6 +79,37 @@
 <li><p>And a third</p></li>
 </ol>
 <p>And finally, some formatting: <strong>bold</strong>, <u>underlined</u>, <em>italic</em>, <del>strikethrough</del>, <sub>subscript</sub>, and <sup>superscript</sup>.</p>
+</section>
+<section id="a-full-screen-section" class="level2 full-screen-section-marker" data-word-style="Full Screen Section Marker">
+<h2 class="full-screen-section-marker" data-word-style="Full Screen Section Marker">A full-screen section</h2>
+<p>This section has very little content and will likely be a heading or quote or similar in real usage. It will occupy a whole screen-height (at minimum) and the content will be centred in both horizontal and vertical axes.</p>
+</section>
+<section id="some-more-content-this-time-with-tables" class="level2">
+<h2>Some more content, this time with tables</h2>
+<p>Tables are likely to be small because they don’t do well on mobile, but they are still useful. At the moment I’m only really expecting 3x3 or similar. Certainly more than 3 columns is tricky on mobile.</p>
+<div class="table-scroll">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Some thingy</th>
+<th>A comparator</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Row heading 1</td>
+<td>A brief few words</td>
+<td>Another brief few words</td>
+</tr>
+<tr>
+<td>Row heading 2</td>
+<td>1.3</td>
+<td>2.6</td>
+</tr>
+</tbody>
+</table>
+</div>
 </section>
 </main>
 </body>

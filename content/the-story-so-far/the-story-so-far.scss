@@ -1,0 +1,21 @@
+@use "page" as *;
+
+/* A section that holds focus on its own: at least one screen tall, with its content centred
+   both ways. For major section titles, short quotes and the like. */
+@include section("Full Screen Section Marker") {
+  @include full-screen;
+  @include centred;
+
+  // An explicit choice, for now: `centred` trims the first and last children's margins, and
+  // sections have no vertical padding of their own, so content taller than a screen would
+  // otherwise run straight into the sections before and after. Short content stays exactly
+  // centred, because the padding is the same at both ends. If other full-screen sections
+  // need this too, move it into the `full-screen` mixin.
+  padding-block: 3rem;
+
+  // DEBUG: shows the section's extents. Remove once the layout is settled. An outline takes
+  // no space, so it changes nothing that's measured.
+  background: var(--field);
+  outline: 1px dashed var(--muted);
+  outline-offset: -1px;
+}
