@@ -209,8 +209,9 @@ These go inside a `section()`:
 ## Page scripts
 
 A page's script (the `script` field in `index.json`) can make parts of the lesson respond to
-scrolling. It finds them by their Word style names, through the `Page` object. It never uses
-CSS selectors or the page's HTML, which Pandoc generates and may change.
+scrolling. It finds them through the `Page` object, by their Word style names, or by what they
+are and where they are, such as the first table in the section after a named one. It never
+uses CSS selectors or the page's HTML, which Pandoc generates and may change.
 
 ### Naming things in Word
 
@@ -223,6 +224,23 @@ CSS selectors or the page's HTML, which Pandoc generates and may change.
   spaces and hyphens, such as `Twin Scene` and `Twin-Scene`, can't be told apart, so neither
   can be found, and the build warns.
 - Word's bookmarks don't work as names, because Pandoc drops them.
+- **Not everything needs a style.** A section next to a named one, and the tables, images and
+  lists in a section, can be found from it. Here the table section is plain Heading 1 and its
+  table is in Word's own Table Grid, so neither needs a style of its own:
+
+  ```js
+  // The section after the full-screen one, and its first table.
+  const tableSection = Page.Section("Full Screen Section Marker").SectionAfter();
+
+  tableSection.Element({ type: "table", index: 0 }).Pin({
+    start: "ebottom vbottom",
+    drop: { after: tableSection },
+  });
+  ```
+
+  Some sections will still need naming, but usually only one in each part of the story.
+- Pandoc drops a paragraph style applied to the items of a list or to a captioned image, so
+  find those by type.
 
 ### Finding things
 
@@ -233,10 +251,34 @@ Page.Section("Kidney Scene").Element("Key Point")  // only those inside that sec
 Page.Element("Kidney Scene")                       // the heading itself
 ```
 
+| Lookup | What it finds |
+|---|---|
+| `Page.Element(name)`, `collection.Element(name)` | Paragraphs, characters, tables or headings in that style |
+| `Page.Section(name)`, `collection.Section(name)` | Sections whose heading is in that style, at any level |
+| `Page.FirstSection()`, `Page.LastSection()` | The first or last Heading 1 section, styled or not. The title page doesn't count |
+| `collection.SectionAfter()`, `collection.SectionBefore()` | The next or previous section at the same level, inside the same section, styled or not. The last Heading 2 in a Heading 1 section has none after it |
+| `Page.Element({ type, index })`, `collection.Element({ type, index })` | Tables, images or lists, styled or not |
+
+For `Element({ type, index })`:
+
+- `type` is `"table"`, `"image"` or `"list"`. An image is a picture on its own, with its
+  caption if it has one, not one inside a line of text. A list is a whole list: lists inside
+  it belong to it. Pandoc's notes at the end of the page don't count, and anything inside a
+  table belongs to the table.
+- `index` picks one by position: `0` is the first, `1` the second, `-1` the last, `-2` the
+  one before it. Without `index`, you get all of them.
+- On a collection, `index` counts within each member separately, so
+  `Page.Section("Kidney Scene").Element({ type: "table", index: 0 })` is the first table in
+  each Kidney Scene. From `Page`, it counts over the whole lesson, title page included.
+- Anything else, such as an unknown type or an `index` that isn't a whole number, is an error,
+  and the lookup finds nothing.
+
 Each lookup returns a collection. A collection may be empty, but is never null, so a chain
 always runs to the end. `length` gives the number of members. A lookup from `Page` that finds
-nothing warns in the console and lists the style names on the page, since the name is probably
-mistyped. A lookup inside a section that finds nothing stays quiet.
+nothing warns in the console, since the name is probably mistyped: it lists the style names on
+the page, or says how many of that type there are. A lookup from a collection that finds
+nothing stays quiet. `SectionAfter()` and `SectionBefore()` on something that isn't a section
+are an error.
 
 Actions apply to each member separately and return the same collection, so they can be
 chained.
@@ -311,9 +353,14 @@ widths.
 
 ### Pinning
 
-`Pin()` holds an element still on screen while the page scrolls beneath it. Only elements in a
-paragraph or table style can be pinned: a section is usually taller than the screen, and a
-character style is part of a line of text. Either is an error, and nothing is pinned.
+`Pin()` holds an element still on screen while the page scrolls beneath it. Paragraphs, tables
+and images can be pinned, whether found by style or by type. Sections and character styles
+can't: a section is usually taller than the screen, and a character style is part of a line
+of text. Either is an error, and nothing is pinned.
+
+A pinned element has the page's background and a little space above and below it, so it hides
+the text passing beneath it and never sits right against the edge of the screen. A pinned
+table can still be scrolled sideways if it is too wide for the screen.
 
 With a trigger, or `{ start, end }`, the element keeps its usual place in the page. When the
 range ends, it scrolls on with the page, over whatever is beneath it by then. That suits an
@@ -347,8 +394,9 @@ Page.Element("Diagram").Pin({
 - The drop zone must be below the pin, and not right next to it.
 - The range ends as the drop zone reaches the pin, wherever on screen the pin is held, so
   `drop` replaces `end`. Giving both is an error, and `end` is ignored.
-- The element's own place is closed up, so the content after it follows straight on. The
-  element only takes space at its drop zone. This is set once, when the page loads, so
+- The element's own place is closed up, margins included, so the content after it follows
+  straight on, as if the element weren't there. The element only takes space at its drop
+  zone. This is set once, when the page loads, so
   nothing moves as the reader scrolls.
 - Hold a dropped element at the bottom of the screen, starting at `"ebottom vbottom"`. Before
   its start, the element sits over the content that follows it, which is still below the
@@ -463,7 +511,10 @@ gives about 0.8. List the picture in `assets` in `index.json`.
 - Add `?scrolldebug` to the address to mark the start and end of every trigger on the page,
   and to outline drop zones with a dashed line.
   Messages and markers name a trigger made with `Page.Trigger` by number, as in `Trigger #1`,
-  and a collection's triggers by member, as in `Key Point #2`.
+  and a collection's triggers by member, as in `Key Point #2`. Members found without a style
+  name say how they were found, as in `section after Kidney Scene #1`, `first section` or
+  `table #2 in Kidney Scene #1`. Positions in these names count from 1, unlike `index`.
+  Anything with a style keeps its style name however it was found.
 - A mistake in edges or an option is reported, and the default is used. A trigger with a bad
   anchor is reported and never fires. Either way, the rest of the script still runs.
 

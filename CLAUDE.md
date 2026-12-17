@@ -48,13 +48,14 @@ watcher. Repeat builds must give byte-identical output.
 | `content/index.json`, `content/home.docx` | The home page. `home.docx` is a placeholder until the user writes it |
 | `build/site/` | Shared files: `site.css`, `search.js` and self-hosted `fonts/` |
 | `build/site/search.js` | Home page search: fetches `search.json` on first keystroke, toggles `main.searching`, fills results from the `#search-result` template, keeps the query in `?q=` |
-| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. `Animate()` moves properties from a fixed list (`PROPERTIES`) through a range. An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included |
+| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. Unstyled parts are reached from styled ones: `SectionAfter()`, `SectionBefore()`, `Page.FirstSection()`, `Page.LastSection()`, and `Element({ type, index })` for tables, images and lists (`TYPES`). `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. `Animate()` moves properties from a fixed list (`PROPERTIES`) through a range. An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included |
 | `build/site/vendor/fuse-7.5.0/` | Fuse.js 7.5.0 (`fuse.min.mjs`, Apache 2.0 `LICENSE`), from the npm package. To upgrade, add a new versioned folder and change the import in `search.js` |
 | `build/site/vendor/gsap-3.15.1/` | GSAP 3.15.1 with ScrollTrigger: the five ES modules ScrollTrigger needs, copied unchanged from the npm package, plus `LICENSE.md` (GSAP's no-charge licence, terms at gsap.com). Imported only by `scroll.js`; never exposed to lesson scripts, because any public GSAP call becomes a compatibility burden. Use the ES modules, not `dist/`, whose builds put `gsap` and about 30 more names on `window`. To upgrade, add a new versioned folder and change the imports in `scroll.js` |
 | `content/test/` | Feature test page: formatting, styles, tables, images, notes |
 | `content/non-inferiority-trials/` | A real lesson |
 | `content/pin-demo/` | Temporary demo of `Pin()` with a drop zone, for checking on a phone. `?middle` holds the pin in the middle of the screen instead of at the bottom, to show the open issue with middle pins |
 | `content/animate-demo/` | Temporary demo of `Animate()` moving section backgrounds, for checking on a phone. Six scenes, each with its own Word heading style based on Heading 1 (`Gotcha Heading`, `Gentle Heading`, `Stronger Heading`, `Pan Heading`, `Texture Heading`, `Panel Heading`), styled with the Sass `section()` mixin and moved by `Animate()`: `cover` (the gotcha), the `auto 120%` and `auto 140%` recipes, a `cover` pan, a `px` texture and a column-width panel. A `Pinned Note` paragraph is held at the bottom of the screen and dropped after the Gentle scene. The style names were added to the docx's XML directly |
+| `content/the-story-so-far/` | An experiment: a plain lesson the user extends one feature at a time, to find where the features fall short. Its source is `content.docx`. A full-screen section (`Full Screen Section Marker`, styled in `the-story-so-far.scss`, with a debug background and outline for now), then a plain Heading 1 section whose Table Grid table its script pins at the bottom of the screen and drops after the section, found with `SectionAfter()` and `Element({ type: "table", index: 0 })`, then a final plain section, "The end", so the pin has somewhere to land |
 | `output/` | Generated and committed. Never edit by hand |
 
 - The `master` branch holds the old 2019 Jekyll site. Never delete it.
@@ -108,12 +109,34 @@ These are agreed with the user:
   - Typing switches to the search view: the title shrinks, and the description, scroll cue
     and list are hidden.
 - **Scrollytelling:** driven by each page's own script, through the `Page` runtime.
-  - **No structure in the public API:** scripts find things only by exact Word style name,
-    never by CSS selector, class or Pandoc's markup. Collection members are the runtime's own
-    objects, not DOM nodes.
+  - **No structure in the public API:** scripts find things only by exact Word style name, or
+    by kinds and positions an author sees in Word (below), never by CSS selector, class or
+    Pandoc's markup. Collection members are the runtime's own objects, not DOM nodes.
   - **Lookups:** `Page.Element(name)` and `Page.Section(name)`, also chained from a collection.
     They return collections, jQuery-style: possibly empty, never null. Only empty lookups from
     `Page` warn.
+  - **Typed lookups and neighbouring sections (agreed and built December 2026):** so fewer
+    parts need a Word style. Some sections will always need naming; the rest are reached
+    from them.
+    - `SectionAfter()` and `SectionBefore()` on a collection: the next or previous sibling
+      section at the same level, inside the same parent, styled or not. They never climb out
+      to the parent's neighbour, and skip the title page and Pandoc's notes section. Members
+      that aren't sections are a `console.error` and give nothing. Not on `Page`.
+    - `Page.FirstSection()` and `Page.LastSection()`: the first and last Heading 1 sections.
+      Not on collections until a lesson needs them.
+    - `Element({ type, index })`, on `Page` and collections: `type` is `table`, `image` or
+      `list`, which name what an author sees in Word, not markup. `index` counts from 0, as the
+      user wrote it, within each member separately; negative counts from the end. Without
+      `index`, every one. Past the end gives nothing, quietly. From `Page`, it counts over the
+      whole lesson, title page included, and warns with the page's count when empty. Bad input
+      (unknown key or type, missing type, non-integer index) is a `console.error` and gives
+      nothing. `{ name, type }` together is out of scope.
+    - These take no arguments yet (a warning, ignored). Skipping several sections
+      (`SectionAfter(2)`) is deferred until a lesson needs it.
+    - **Labels:** unstyled members say how they were reached: `section after Kidney Scene #1`,
+      `first section`, `last section`, `table #2 in Kidney Scene #1`, or `table #2` from
+      `Page`. Positions in labels count from 1, like `Key Point #2`, so index 0 reads `#1`.
+      Anything with a style keeps its style label however it was found.
   - **Methods are capitalised** (`Element`, `Section`, `Log`, `Pin`), as the user sketched them.
   - **Triggers:** scrolling behaviour hangs on a trigger, a range with a start and an end, each
     anchored on its own element: `Page.Trigger({ start: { anchor, edges }, end: { anchor,
@@ -145,6 +168,12 @@ These are agreed with the user:
     - **Layout is fixed at load:** a pin with a drop zone is closed up in its own place once,
       at load, and takes space only in its drop zone. Nothing moves as the reader scrolls.
       Lookups still find it in its original place. Animations are never changed after load.
+    - **Every pin has 0.75rem of padding above and below** (December 2026), in its paper
+      background, so a pin held against the top or bottom of the screen doesn't touch the
+      edge, and the text passing under it stops short of its own edge, such as a table's top
+      rule. The first child's top margin and the last child's bottom margin are trimmed, three
+      levels down, so the space is even. Both are in `site.css`; the drop zone copies the
+      padded height, so landing is unchanged.
     - **Top and bottom pins only, for now.** Before its start, a dropped pin covers the
       content that follows it. A bottom start (`"ebottom vbottom"`) hides nothing, because
       that content is still below the screen. Middle pins hide text before they start, and
@@ -282,7 +311,9 @@ Open issues:
   Word names. Pandoc passes paragraph and character style
   names exactly, but gives a custom heading style as a class with spaces turned into hyphens,
   so `word.lua` reads the real name from `word/styles.xml`. Heading styles differing only by
-  spaces and hyphens can't be told apart; they get no name and the build warns.
+  spaces and hyphens can't be told apart; they get no name and the build warns. Pandoc gives
+  a table style by its ID (`Table Grid` arrives as `TableGrid`, `Drug & Dose` as `DrugDose`),
+  so `word.lua` looks the name up in `word/styles.xml` too (fixed December 2026).
   `--section-divs` copies a heading's style name onto its `<section>`. Word bookmarks can't
   name things: Pandoc's docx reader drops any bookmark nothing links to.
 - **Home page list:** `build.mjs` passes it with `--variable-json=pages:…`, not
@@ -329,8 +360,12 @@ Open issues:
     end follows the drop zone wherever the pin is held.
   - Drop zones and closers are sized on ScrollTrigger's `revert` event, which fires during each
     refresh after pins are unwrapped and before ranges are measured.
-  - The closer is an empty `flow-root` block after the pin with `margin-top` of minus the pin's
-    `offsetHeight`. `flow-root` keeps the negative margin from merging with the next margin.
+  - The closer is an empty `flow-root` block after the pin with a negative `margin-top`: the
+    pin's `offsetHeight` plus the space its margins add, so what follows sits where it would
+    without the pin (a pinned table's wrapper has 1.5rem margins, which left a visible gap).
+    It measures that space on each `revert` by hiding the pin and itself for a moment and
+    watching the next box that takes up space. `flow-root` keeps the negative margin from
+    merging with the next margin.
     An earlier version that opened and closed the place as the pin moved made text jump and
     the browser's scroll anchoring move the page, so it was dropped.
   - Pinned elements contain their children's margins (`site.css`), because GSAP fixes their
@@ -345,6 +380,11 @@ Open issues:
   `gsapVersions`, `_gsap` (a GSAP cache object, not `gsap`), `_scrollTop` and `_scrollLeft`
   on `window`, on every page with the runtime, before and after `Animate()`. `gsap` and
   `ScrollTrigger` themselves never appear. They can't be removed without breaking GSAP.
+- **Tables are their wrappers in the runtime:** a member found as a `<table>`, by style name or
+  otherwise, uses its `.table-scroll` wrapper as its node (`partNode()` in `scroll.js`) and
+  keeps the table's label. Pinning the `<table>` itself changed its width at load, stopped it
+  scrolling sideways, and let the wrapper's overflow clip it out of sight whenever it wasn't
+  held (measured December 2026). The Sass `element()` mixin still styles the `<table>`.
 - **Positioned elements in scroll wrappers:** an absolutely positioned element inside an
   `overflow-x: auto` wrapper escapes it unless the wrapper is positioned.
 - **Word temporary files:** `~$*` and `~WRL*.tmp` are git-ignored and must never trigger builds.
@@ -390,6 +430,13 @@ Open issues:
      trigger, `{ start, end }` or `{ start, drop }`. Drop zones checked at all six widths. The
      user checked landing on an Android phone before the place was closed up (December 2026);
      the closed-up version still needs a phone check.
+   - Done (December 2026, spec in `specs/section-navigation-and-typed-lookups.md`):
+     `SectionAfter()`, `SectionBefore()`, `Page.FirstSection()`, `Page.LastSection()` and
+     `Element({ type, index })`, with labels for unstyled members; tables as their wrappers in
+     the runtime; closers that close up the pin's margins too; padding on every pin; the table
+     style name fix in `word.lua`. Tested in scratch pages and in `the-story-so-far`, whose
+     table pin is held and lands exactly at all six widths. Still needs the user's phone
+     check: the lesson's table pin, and the padding on `pin-demo` and `animate-demo`.
    - Sections and character styles can't be pinned: a pinned section breaks the `main > section`
      column CSS through GSAP's `pin-spacer`.
    - `Animate()` with `backgroundX` and `backgroundY` (see the design decision). Done:
@@ -406,12 +453,14 @@ Open issues:
    - Open: middle pins (`"ecenter vcenter"`) work poorly with drop zones, since they hide the
      text beneath them before they start (see the design decision); whether pins with `end`
      should close up their place too; jitter on phones, if it
-     appears; the "inside the pin" drop zone check is untested, since only a pinned table
-     can produce it; a pin with a fractional height (such as text in a smaller font) is
+     appears; the "inside the pin" drop zone check is untested, since nothing produces it
+     yet (a table is found as its wrapper, so a drop zone by a pinned table is "next to the
+     pin itself" instead); a pin with a fractional height (such as text in a smaller font) is
      held about 1px too low with a bottom start, so its bottom edge is just off screen,
      because GSAP gives the held element a height rounded up but its placeholder one rounded
-     to the nearest pixel. It still lands exactly. Seen in `animate-demo` (169.19px tall,
-     held 1.3px low); `pin-demo`'s whole-pixel diagram is held 0.1px off.
+     to the nearest pixel. It still lands exactly. Seen in `animate-demo` (147.19px tall with
+     padding, held 1.3px low) and `the-story-so-far` (held 0.4–0.9px low); `pin-demo`'s
+     diagram is held 0.1px off.
    - Checked on Android: ranges stay put as the address bar shows and hides (see the gotcha).
      iPhone is unchecked, because the user has no iPhone. It is expected to behave the same.
    - Open: ranges near the end of a page may never finish. Extra space at the end of the page

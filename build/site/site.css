@@ -427,6 +427,10 @@ math {
    be lost and move the content after it. z-index keeps it above positioned elements later in
    the page, such as the scroll wrappers around tables.
 
+   The padding is part of that background, so a pin held at the top or bottom of the screen
+   doesn't sit against its edge, and the text passing under it stops short of its own edge,
+   such as a table's top rule. Its drop zone copies its height, padding included.
+
    The shadow extends the background by 1px on every side. GSAP rounds a pin's start and height
    to whole pixels, so a pin can sit up to 1px short of the screen edge it is aligned to, leaving
    a hairline through which the page shows. The shadow covers it without changing the layout or
@@ -434,9 +438,27 @@ math {
 
 [data-page-pin] {
   display: flow-root;
+  padding-block: 0.75rem;
   z-index: 1;
   background: var(--paper);
   box-shadow: 0 0 0 1px var(--paper);
+}
+
+/* The pin contains its children's margins, so the first child's top margin and the last
+   child's bottom margin would add to the padding at one end only, such as a paragraph's
+   bottom margin. They are trimmed, three levels down (a list's last item has a paragraph with
+   its own margin), so the space is the same above and below. */
+
+[data-page-pin] > :first-child,
+[data-page-pin] > :first-child > :first-child,
+[data-page-pin] > :first-child > :first-child > :first-child {
+  margin-top: 0;
+}
+
+[data-page-pin] > :last-child,
+[data-page-pin] > :last-child > :last-child,
+[data-page-pin] > :last-child > :last-child > :last-child {
+  margin-bottom: 0;
 }
 
 /* A drop zone: the empty space a pin settles into when its range ends, added by scroll.js,

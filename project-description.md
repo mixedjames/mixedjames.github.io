@@ -152,6 +152,12 @@ the page's structure. They find parts of a lesson by the Word style names the au
 `Page.Section("Kidney Scene")` for the section that begins with a heading in a custom heading
 style. The build records each element's exact style name in the HTML for the runtime to read.
 
+So that not every part needs a style, parts can also be reached from named ones, by kinds and
+positions an author sees in Word: the section before or after another
+(`SectionAfter()`, `SectionBefore()`), the first or last Heading 1 section
+(`Page.FirstSection()`, `Page.LastSection()`), and tables, images or lists by position
+(`Element({ type: "table", index: 0 })`). Some sections will always need naming.
+
 Lookups return collections, which may be empty but are never null, and actions on a collection
 apply to each member.
 

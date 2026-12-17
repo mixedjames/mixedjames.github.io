@@ -13,7 +13,7 @@ for _, name in ipairs {
   "normal", "body text", "first paragraph", "compact", "list paragraph",
   "caption", "image caption", "table caption", "captioned figure",
   "footnote text", "endnote text", "footnote reference", "endnote reference",
-  "hyperlink", "table", "tablegrid", "table grid",
+  "hyperlink", "table", "table grid", "normal table",
 } do
   noise[name] = true
 end
@@ -33,6 +33,27 @@ local function apply_style(el)
   el.attributes["data-word-style"] = style
 end
 
+-- Every style in the docx's style list, as { type, id, name }, read once. type is "paragraph",
+-- "character" or "table"; id is the short name Word uses inside the document.
+local docx_styles
+
+local function read_docx_styles()
+  local styles = pandoc.List {}
+  local xml = docx.part(PANDOC_STATE.input_files[1], "word/styles.xml") or ""
+  for style in xml:gmatch("<w:style%s.-</w:style>") do
+    local start = style:match("^<w:style%s[^>]*>")
+    local name = style:match('<w:name w:val="([^"]*)"')
+    if name then
+      styles:insert {
+        type = start:match('w:type="([^"]*)"'),
+        id = docx.unescape_xml(start:match('w:styleId="([^"]*)"') or ""),
+        name = docx.unescape_xml(name),
+      }
+    end
+  end
+  return styles
+end
+
 -- Pandoc gives a custom heading style as a class, with spaces turned into hyphens, so
 -- "Kidney Scene" arrives as "Kidney-Scene". The exact names come from the docx's style list.
 -- Styles that differ only by spaces and hyphens, such as "Twin Scene" and "Twin-Scene", arrive
@@ -40,18 +61,34 @@ end
 local heading_styles
 
 local function read_heading_styles()
+  docx_styles = docx_styles or read_docx_styles()
   local names = {}
-  local xml = docx.part(PANDOC_STATE.input_files[1], "word/styles.xml") or ""
-  for style in xml:gmatch("<w:style%s.-</w:style>") do
-    local name = style:match('<w:name w:val="([^"]*)"')
-    if name and style:match('^<w:style%s[^>]*w:type="paragraph"') then
-      name = docx.unescape_xml(name)
-      local class = name:gsub("%s", "-")
+  for _, style in ipairs(docx_styles) do
+    if style.type == "paragraph" then
+      local class = style.name:gsub("%s", "-")
       names[class] = names[class] or pandoc.List {}
-      names[class]:insert(name)
+      names[class]:insert(style.name)
     end
   end
   return names
+end
+
+-- Pandoc gives a table's style by its ID, not its name. Word makes the ID from the name, mostly
+-- by leaving out spaces, so "Data Table" arrives as "DataTable". The exact name comes from the
+-- docx's style list. An ID that isn't in the list is kept as it is.
+local table_styles
+
+local function table_style(id)
+  if not table_styles then
+    docx_styles = docx_styles or read_docx_styles()
+    table_styles = {}
+    for _, style in ipairs(docx_styles) do
+      if style.type == "table" then
+        table_styles[style.id] = style.name
+      end
+    end
+  end
+  return table_styles[id] or id
 end
 
 local warned = {}
@@ -94,6 +131,10 @@ function Styles.Figure(el)
 end
 
 function Styles.Table(el)
+  local id = el.attributes["custom-style"]
+  if id then
+    el.attributes["custom-style"] = table_style(id)
+  end
   apply_style(el)
   for _, spec in ipairs(el.colspecs) do
     spec[2] = nil

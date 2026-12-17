@@ -8,6 +8,16 @@
 // the sections that begin with a heading in a heading style: the heading and everything up to
 // the next heading of the same or a higher level.
 //
+// Parts without a style of their own are found from parts with one, or by kind:
+//
+//   const tableSection = Page.Section("Full Screen Section Marker").SectionAfter();
+//   tableSection.Element({ type: "table", index: 0 });
+//
+// SectionAfter() and SectionBefore() find the next or previous section at the same level, and
+// Page.FirstSection() and Page.LastSection() the first and last Heading 1 sections. Element()
+// with { type, index } finds tables, images or lists: index counts from 0 within each member,
+// and -1 is the last. Without index, it finds every one.
+//
 // Every lookup returns a collection, which may be empty but is never null, so a chain always
 // runs to the end. Actions apply to each member of a collection separately, and return the
 // same collection so they can be chained.
@@ -106,6 +116,13 @@ const console_ = {
   error: (...args) => console.error("[Page]", ...args),
 };
 
+// A section of the lesson: a heading and what follows it, up to the next heading of the same
+// or a higher level. Pandoc marks each with its level, as in level2. The title page and the
+// notes at the end are sections in the markup too, but not the lesson's.
+function isLessonSection(node) {
+  return node.localName === "section" && [...node.classList].some((name) => /^level\d+$/.test(name));
+}
+
 // Every element on the page in a Word style, in document order. Sections are listed
 // separately from the elements inside them.
 function styledNodes(sections) {
@@ -118,21 +135,30 @@ function styleNames(sections) {
   return [...new Set(styledNodes(sections).map((node) => node.getAttribute(STYLE)))];
 }
 
-// One member of a collection: a part of the lesson in a named style. Its node stays private.
+// The node that stands for a part of the lesson. A table stands for itself everywhere but here:
+// word.lua wraps each table in a block that scrolls sideways when the table is too wide, and
+// the runtime works on that wrapper. Pinned on its own, a table would change size, couldn't be
+// scrolled sideways, and would be clipped out of sight by the wrapper whenever it wasn't held.
+// The member's label stays the table's.
+function partNode(node) {
+  const parent = node.parentElement;
+  if (node.localName === "table" && parent?.classList.contains("table-scroll")) {
+    return parent;
+  }
+  return node;
+}
+
+// One member of a collection: a part of the lesson, which may or may not have a Word style.
+// Its node stays private.
 class Member {
   #node;
 
-  // number: this member's position among everything on the page in the same style,
-  // counting from 1. It names the member in messages, as in "Key Point #2".
-  constructor(node, number) {
-    this.#node = node;
-    this.name = node.getAttribute(STYLE);
-    this.number = number;
+  // label names the member in messages, in ?scrolldebug markers and, with spaces replaced, in
+  // GSAP's class names. Made by styledMember() or reachedMember().
+  constructor(node, label) {
+    this.#node = partNode(node);
+    this.label = label;
     Object.freeze(this);
-  }
-
-  get label() {
-    return `${this.name} #${this.number}`;
   }
 
   contains(node) {
@@ -145,11 +171,189 @@ class Member {
   }
 }
 
-// Everything on the page in the named style, as members, in document order.
+// Everything on the page in the named style, as members, in document order. Each is labelled
+// by the style name and its position among them, counting from 1, as in "Key Point #2".
 function membersNamed(name, sections) {
   return styledNodes(sections)
     .filter((node) => node.getAttribute(STYLE) === name)
-    .map((node, index) => new Member(node, index + 1));
+    .map((node, index) => new Member(node, `${name} #${index + 1}`));
+}
+
+// A member for a node in a Word style, labelled as membersNamed() labels it, so a styled part
+// reads the same in messages however it was found.
+function styledMember(node) {
+  const name = node.getAttribute(STYLE);
+  const sections = node.localName === "section";
+  return membersNamed(name, sections).find((member) => member.node === partNode(node));
+}
+
+// A member for a node found by where it is rather than by name, such as the section after
+// another, or a table in a section. label says how it was reached, as in "section after Kidney
+// Scene #1" or "table #1 in Kidney Scene #1". A node in a Word style keeps its style's label.
+function reachedMember(node, label) {
+  return node.hasAttribute(STYLE) ? styledMember(node) : new Member(node, label);
+}
+
+// Typed lookups
+//
+// Element({ type, index }) finds parts of the lesson that a reader sees as one thing, by kind
+// rather than by style name, so they need no style of their own. Which markup each kind is
+// stays here.
+
+// Pandoc's notes at the end of the page aren't part of the lesson. Anything inside a table
+// belongs to the table.
+function inLesson(node) {
+  return node.closest("main") !== null && node.closest("section.footnotes") === null;
+}
+
+function inTable(node) {
+  return node.parentElement.closest("table") !== null;
+}
+
+// True if parent holds child and nothing else: no other element and no text of its own.
+function holdsOnly(parent, child) {
+  return (
+    parent.children.length === 1 &&
+    parent.children[0] === child &&
+    parent.textContent.trim() === child.textContent.trim()
+  );
+}
+
+// The block that is only this image: its figure, with the caption, or the paragraph that holds
+// nothing else, and any block around that holding nothing else, such as the one that carries a
+// paragraph style. Returns null for an image inside a line of text.
+function imageBlock(image) {
+  let block = image.parentElement;
+  if (!(block.localName === "figure" || (block.localName === "p" && holdsOnly(block, image)))) {
+    return null;
+  }
+  // GSAP's pin wrapper holds only its pin, but isn't part of the lesson.
+  while (
+    block.parentElement.localName === "div" &&
+    !block.parentElement.classList.contains("pin-spacer") &&
+    holdsOnly(block.parentElement, block)
+  ) {
+    block = block.parentElement;
+  }
+  return block;
+}
+
+// Each kind, and how to find every one in the lesson, in document order. A table is found as
+// its <table>, which carries its style name; partNode() turns it into its wrapper.
+const TYPES = Object.freeze({
+  table: () =>
+    [...document.querySelectorAll("main table")].filter((node) => inLesson(node) && !inTable(node)),
+  image: () => [
+    ...new Set(
+      [...document.querySelectorAll("main img")]
+        .filter((node) => inLesson(node) && !inTable(node))
+        .map(imageBlock)
+        .filter((block) => block !== null)
+    ),
+  ],
+  list: () =>
+    [...document.querySelectorAll("main ul, main ol")].filter(
+      (node) => inLesson(node) && !inTable(node) && node.parentElement.closest("ul, ol") === null
+    ),
+});
+
+const TYPE_KEYS = ["type", "index"];
+
+// True for options given as an object, such as { type: "table" }, rather than a style name.
+function isOptions(value) {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    !(value instanceof Collection) &&
+    !(value instanceof Trigger)
+  );
+}
+
+// Reads { type, index }. Returns { type, index }, or null if it can't be used. Every mistake is
+// reported at once.
+function parseType(options) {
+  const types = Object.keys(TYPES).map((type) => JSON.stringify(type));
+  const kinds = `${types.slice(0, -1).join(", ")} or ${types.at(-1)}`;
+  const example = `such as Element({ type: "table", index: 0 })`;
+  let ok = true;
+  for (const key of Object.keys(options)) {
+    if (!TYPE_KEYS.includes(key)) {
+      console_.error(
+        `Element(): unknown option ${JSON.stringify(key)}. It takes type and index, ${example}, ` +
+          `so nothing is found`
+      );
+      ok = false;
+    }
+  }
+  if (options.type === undefined) {
+    console_.error(`Element(): needs a type, ${kinds}, ${example}, so nothing is found`);
+    ok = false;
+  } else if (typeof options.type !== "string" || !Object.hasOwn(TYPES, options.type)) {
+    console_.error(
+      `Element(): type must be ${kinds}, not ${String(JSON.stringify(options.type))}, ` +
+        `so nothing is found`
+    );
+    ok = false;
+  }
+  if (options.index !== undefined && !Number.isInteger(options.index)) {
+    console_.error(
+      `Element(): index must be a whole number, counting from 0 for the first, or back from -1 ` +
+        `for the last, not ${String(JSON.stringify(options.index))}, so nothing is found`
+    );
+    ok = false;
+  }
+  return ok ? { type: options.type, index: options.index } : null;
+}
+
+// Members of a kind, counted within each member of the scope separately, or across the whole
+// lesson without a scope. With an index, only that one of each: 0 is the first, -1 the last.
+// An index past the end gives nothing for that scope member. Unstyled members are labelled by
+// their kind, their position counting from 1, and where they were found, as in "table #1 in
+// Kidney Scene #1".
+function typedMembers({ type, index }, scope) {
+  const all = TYPES[type]();
+  const groups = scope
+    ? scope.map((within) => ({ within, nodes: all.filter((node) => within.contains(partNode(node))) }))
+    : [{ within: null, nodes: all }];
+  const found = [];
+  const seen = new Set();
+  for (const { within, nodes } of groups) {
+    let positions = nodes.map((node, i) => i);
+    if (index !== undefined) {
+      const i = index < 0 ? nodes.length + index : index;
+      positions = i >= 0 && i < nodes.length ? [i] : [];
+    }
+    for (const i of positions) {
+      const node = partNode(nodes[i]);
+      if (seen.has(node)) {
+        continue;
+      }
+      seen.add(node);
+      const where = within ? ` in ${within.label}` : "";
+      found.push(reachedMember(nodes[i], `${type} #${i + 1}${where}`));
+    }
+  }
+  return found;
+}
+
+// Page.Element() with { type, index }: counts over the whole lesson, and warns if it finds
+// nothing, as other lookups from Page do.
+function pageTyped(options) {
+  const spec = parseType(options);
+  if (!spec) {
+    return new Collection([]);
+  }
+  const found = typedMembers(spec, null);
+  if (found.length === 0) {
+    const count = TYPES[spec.type]().length;
+    const shown = spec.index === undefined ? "" : `, index: ${spec.index}`;
+    console_.warn(
+      `Page.Element({ type: ${JSON.stringify(spec.type)}${shown} }) found nothing. ` +
+        `This page has ${count || "no"} ${spec.type}${count === 1 ? "" : "s"}.`
+    );
+  }
+  return new Collection(found);
 }
 
 // Trigger ends
@@ -389,7 +593,8 @@ class DropZone {
 // page over that content; while it is held, the content scrolls on beneath it; and it lands in
 // the space the drop zone keeps for it. Nothing moves in the layout as the reader scrolls.
 //
-// It is an empty block just after the pin, with a negative top margin as tall as the pin. The
+// It is an empty block just after the pin, with a negative top margin that closes up the pin's
+// height and its margins, so what follows sits where it would if the pin weren't there. The
 // block is a formatting context of its own (site.css), so that margin doesn't merge with the
 // margins of what follows.
 class Closer {
@@ -411,10 +616,45 @@ class Closer {
     ScrollTrigger.addEventListener("revert", () => this.#size());
   }
 
-  // GSAP's wrapper takes the pin's offsetHeight, so that is the height to close up.
+  // Measures how much space the pin and its margins add before whatever follows it, by taking
+  // the pin and this block out of the page for a moment, and closes up that much. The pin must
+  // be in its place, not held. GSAP's wrapper is the pin's offsetHeight tall, rounded to a
+  // whole pixel, so that is the height to close up, plus the space the margins add.
   #size() {
-    this.#node.style.marginTop = `-${this.#pin.offsetHeight}px`;
+    const next = followingBox(this.#node);
+    if (!next) {
+      this.#node.style.marginTop = `-${this.#pin.offsetHeight}px`;
+      return;
+    }
+    this.#node.style.marginTop = "0px";
+    const height = this.#pin.getBoundingClientRect().height;
+    const withPin = next.getBoundingClientRect().top;
+    const pinDisplay = this.#pin.style.display;
+    this.#pin.style.display = "none";
+    this.#node.style.display = "none";
+    const withoutPin = next.getBoundingClientRect().top;
+    this.#pin.style.display = pinDisplay;
+    this.#node.style.display = "";
+    const margins = withPin - withoutPin - height;
+    this.#node.style.marginTop = `-${this.#pin.offsetHeight + margins}px`;
   }
+}
+
+// The first element after node in the page, not inside it, that takes up space, or null if
+// there is none.
+function followingBox(node) {
+  let current = node;
+  while (current && current !== document.body) {
+    let next = current.nextElementSibling;
+    while (next) {
+      if (next.getClientRects().length > 0) {
+        return next;
+      }
+      next = next.nextElementSibling;
+    }
+    current = current.parentElement;
+  }
+  return null;
 }
 
 // Reads both ends of a trigger from an action's options. Returns { start, end }, or null if
@@ -681,14 +921,31 @@ class Collection {
     return this.#members.length;
   }
 
-  // Elements in the named style inside any member of this collection.
+  // Elements in the named style inside any member of this collection. With { type, index },
+  // tables, images or lists, styled or not, counted within each member separately.
   Element(name) {
+    if (isOptions(name)) {
+      const spec = parseType(name);
+      return new Collection(spec ? typedMembers(spec, this.#members) : []);
+    }
     return find("Element", name, false, this.#members);
   }
 
   // Sections whose heading is in the named style, inside any member of this collection.
   Section(name) {
     return find("Section", name, true, this.#members);
+  }
+
+  // The section just after each member, at the same level and inside the same section, whether
+  // or not its heading has a style. The last Heading 2 in a Heading 1 section has none after it.
+  SectionAfter(...args) {
+    return neighbours("SectionAfter", "after", this.#members, args);
+  }
+
+  // The section just before each member, as SectionAfter() finds the one after. The first
+  // Heading 1 section has none before it: the title page isn't a section of the lesson.
+  SectionBefore(...args) {
+    return neighbours("SectionBefore", "before", this.#members, args);
   }
 
   // Gives each member its own trigger, anchored on the member unless an end names another
@@ -804,7 +1061,7 @@ class Collection {
         const kind = member.node.localName === "section" ? "a section" : "a character style";
         console_.error(
           `Pin(): ${member.label} is ${kind}, which can't be pinned, so it isn't. ` +
-            `Pin an element in a paragraph style instead`
+            `Pin an element, such as a paragraph or table, instead`
         );
         return;
       }
@@ -949,7 +1206,8 @@ class Collection {
 // the scope's members; without one, searches the whole lesson.
 function find(method, name, sections, scope) {
   if (typeof name !== "string") {
-    console_.error(`${method}() needs a Word style name, such as ${method}("Key Point")`);
+    const typed = method === "Element" ? `, or { type, index }, such as Element({ type: "table", index: 0 })` : "";
+    console_.error(`${method}() needs a Word style name, such as ${method}("Key Point")${typed}`);
     return new Collection([]);
   }
   let members = membersNamed(name, sections);
@@ -959,6 +1217,55 @@ function find(method, name, sections, scope) {
     );
   }
   return new Collection(members);
+}
+
+// Reports arguments given to a lookup that takes none, such as SectionAfter(2).
+function noArguments(method, args) {
+  if (args.length > 0) {
+    const given = args.map((arg) => String(JSON.stringify(arg))).join(", ");
+    console_.warn(`${method}() takes nothing yet, so ${given} is ignored`);
+  }
+}
+
+// The section after or before each member, for SectionAfter() and SectionBefore(). Members
+// that aren't sections are reported and give nothing. Finding no section is quiet, as for any
+// chained lookup.
+function neighbours(method, place, members, args) {
+  noArguments(method, args);
+  const others = members.filter((member) => !isLessonSection(member.node));
+  if (others.length > 0) {
+    const labels = others.map((member) => member.label).join(", ");
+    const verb = others.length === 1 ? "isn't a section" : "aren't sections";
+    console_.error(`${method}(): ${labels} ${verb}, so nothing is found ${place} ${others.length === 1 ? "it" : "them"}`);
+  }
+  const step = place === "after" ? "nextElementSibling" : "previousElementSibling";
+  const found = [];
+  for (const member of members) {
+    if (!isLessonSection(member.node)) {
+      continue;
+    }
+    let node = member.node[step];
+    while (node && !isLessonSection(node)) {
+      node = node[step];
+    }
+    if (node) {
+      found.push(reachedMember(node, `section ${place} ${member.label}`));
+    }
+  }
+  return new Collection(found);
+}
+
+// The first or last Heading 1 section of the lesson, for Page.FirstSection() and
+// Page.LastSection(). Warns if the lesson has none, as other lookups from Page do.
+function endSection(method, which, args) {
+  noArguments(method, args);
+  const sections = [...document.querySelectorAll("main > section")].filter(isLessonSection);
+  const node = which === "first" ? sections[0] : sections.at(-1);
+  if (!node) {
+    console_.warn(`Page.${method}() found nothing. This page has no Heading 1 sections.`);
+    return new Collection([]);
+  }
+  return new Collection([reachedMember(node, `${which} section`)]);
 }
 
 // Lookups from Page search the whole lesson. If they find nothing, the style name is
@@ -986,7 +1293,9 @@ function makeTrigger(options) {
 }
 
 window.Page = Object.freeze({
-  Element: (name) => lookup("Element", name, false),
+  Element: (name) => (isOptions(name) ? pageTyped(name) : lookup("Element", name, false)),
   Section: (name) => lookup("Section", name, true),
+  FirstSection: (...args) => endSection("FirstSection", "first", args),
+  LastSection: (...args) => endSection("LastSection", "last", args),
   Trigger: makeTrigger,
 });

@@ -110,7 +110,26 @@ main section[data-word-style="Full Screen Section Marker"] {
 </tbody>
 </table>
 </div>
+<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Morbi hendrerit, urna vel imperdiet volutpat, ex tortor fringilla tortor, ac auctor sem magna congue elit. Nam fringilla mollis quam sed feugiat. Class aptent taciti sociosqu ad litora torquent per conubia nostra, per inceptos himenaeos. Vestibulum vel consectetur enim. In vitae felis odio. Duis quis quam nec mauris ultrices faucibus in et erat. Maecenas auctor, enim vel eleifend aliquam, risus massa convallis lacus, sed imperdiet ipsum nunc sit amet ipsum. Donec ac est nisi. Suspendisse quis placerat sem.</p>
+<p>Mauris elementum velit at blandit convallis. Mauris a fermentum justo. Nullam et consectetur justo. Pellentesque ullamcorper eget risus sed blandit. Sed fringilla auctor est, at rhoncus enim. Fusce at posuere felis. Nulla in libero elementum, fringilla neque in, egestas enim. Nulla consectetur ac sem tempus congue.</p>
+<p>Duis in elit non ligula tristique tincidunt. Duis sed sagittis neque, ut euismod erat. Nam consequat vehicula libero non interdum. Nulla id libero ligula. Integer facilisis feugiat nunc in imperdiet. Fusce ut sem porttitor, lacinia metus nec, lacinia augue. Sed tempor ex commodo imperdiet elementum. Proin quis accumsan velit, non pretium nisl.</p>
+</section>
+<section id="the-end" class="level2">
+<h2>The end</h2>
+<p>This is the last section so that any preceeding pins have a sensible place to go.</p>
 </section>
 </main>
+<script type="module" src="../site/scroll.js"></script>
+<script type="module">
+// The section after the full-screen one: the table section, which has no style of its own.
+const tableSection = Page.Section("Full Screen Section Marker").SectionAfter();
+
+// Its table is held at the bottom of the screen from when its bottom first reaches the bottom
+// of the screen, while the section's text scrolls past, then lands at the end of the section.
+tableSection.Element({ type: "table", index: 0 }).Pin({
+  start: "ebottom vbottom",
+  drop: { after: tableSection },
+});
+</script>
 </body>
 </html>
