@@ -31,8 +31,8 @@
 //   drawing.Part("arrow1").Class("lit", { start, end });
 //
 // Unlike other lookups on a collection, Part() warns when it finds nothing, and lists the
-// names the image has, because part names are easy to mistype. Parts work with Log(), Class()
-// and as trigger anchors, but can't be pinned or animated yet.
+// names the image has, because part names are easy to mistype. Parts work with Log(), Class(),
+// Animate() and as trigger anchors, but can't be pinned.
 //
 // Every lookup returns a collection, which may be empty but is never null, so a chain always
 // runs to the end. Actions apply to each member of a collection separately, and return the
@@ -82,6 +82,20 @@
 //     end: "ebottom vtop",
 //     backgroundY: ["0%", "100%"],
 //   });
+//
+// With duration instead of end, the change plays over time once the reader scrolls past the
+// start, and plays back once they scroll back a little way past it:
+//
+//   square.Animate({ start, duration: "1.5s", ease: "in-out", rotation: [0, 360] });
+//
+// Parts of drawings have their own properties: draw, opacity, x, y, rotation and scale, in the
+// drawing's own units, follow, which moves a part along another part's line, and pointAt, which
+// turns it to face another part. Each Animate() call on a part adds a layer: moves add up, and
+// follow, pointAt, opacity and draw set their quantity once started, so steps stack in the
+// order the script gives them:
+//
+//   arrow.Animate({ start, end, follow: { path: drawing.Part("curve"), startOnPath: true } });
+//   arrow.Animate({ start: later, duration: "0.8s", pointAt: drawing.Part("peak") });
 //
 // Class() gives each member a named state while the reader is in its range, and takes it away
 // before and after, scrolling either way. The page's stylesheet decides how the state looks,
@@ -850,31 +864,269 @@ function parseEnds(who, options, anchored) {
 
 // Animation
 
-// The properties Animate() can change. The names are the runtime's own, not GSAP's or CSS's,
-// so GSAP can be replaced without breaking lessons. Each takes [from, to], two strings in one
-// of the listed units.
+// The properties Animate() can change on sections and other elements of the lesson. The names
+// are the runtime's own, not GSAP's or CSS's, so GSAP can be replaced without breaking
+// lessons. Each takes [from, to], two strings in one of the listed units.
 const PROPERTIES = Object.freeze({
   backgroundX: { css: "backgroundPositionX", units: ["%", "px"] },
   backgroundY: { css: "backgroundPositionY", units: ["%", "px"] },
 });
 
-// Options of Animate() that set its range. Every other option is a property.
-const RANGE_KEYS = ["start", "end", "trigger"];
+// The properties Animate() can change on parts of a drawing, found with Part(). Each sets one
+// of a part's quantities (two for follow with orient). A relative property adds to its
+// quantity; an absolute one sets it outright. Values are numbers in the drawing's own units,
+// those of its viewBox. range, if given, limits pairs of numbers. See "Layers" below.
+const DRAWING_PROPERTIES = Object.freeze({
+  draw: { quantity: "draw", absolute: true, example: "draw: [0, 1]", range: [0, 1] },
+  opacity: { quantity: "opacity", absolute: true, example: "opacity: [0, 1]", range: [0, 1] },
+  x: { quantity: "position", absolute: false, example: "x: [0, 20]" },
+  y: { quantity: "position", absolute: false, example: "y: [0, 20]" },
+  rotation: { quantity: "rotation", absolute: false, example: "rotation: [0, 90]" },
+  scale: { quantity: "scale", absolute: false, example: "scale: [1, 1.5]" },
+  follow: { quantity: "position", absolute: true, example: 'follow: { path: drawing.Part("curve") }' },
+  pointAt: { quantity: "rotation", absolute: true, example: 'pointAt: drawing.Part("peak")' },
+});
+
+// Options of Animate() that set its range or its timing. Every other option is a property.
+const RANGE_KEYS = ["start", "end", "trigger", "duration", "ease"];
 
 const VALUE = /^(-?\d+(?:\.\d+)?)([a-z%]*)$/;
 
+// A time-driven animation's duration, such as "1.5s" or "800ms".
+const DURATION = /^(\d+(?:\.\d+)?|\.\d+)(s|ms)$/;
+
+// Eases for time-driven animations: the runtime's own names, mapped to GSAP's privately.
+const EASES = Object.freeze({
+  linear: "none",
+  in: "power2.in",
+  out: "power2.out",
+  "in-out": "power2.inOut",
+});
+const DEFAULT_EASE = "in-out";
+
 // The properties each element has had animated, by Word style node. Each property of an
 // element can be animated once, for now: two animations of it would fight over its value.
+// Parts of drawings are exempt: their animations stack as layers instead.
 const animated = new WeakMap();
 
-// Reads Animate()'s properties. Returns [{ name, css, from, to }], with values rebuilt from
-// the parsed numbers, so nothing from the page reaches GSAP unchecked. A property that can't
-// be used is reported and left out.
+// Reads Animate()'s timing. Returns { timed: false } for an animation that follows scrolling,
+// { timed: true, seconds, ease } for one that plays over time once its start is crossed, or
+// null if the animation can't be used at all.
+function parseTiming(who, options) {
+  if (options.duration === undefined) {
+    if (options.ease !== undefined) {
+      console_.error(
+        `${who}: ease works only with duration, for animations that play over time. An ` +
+          `animation that follows scrolling moves evenly, so ease is ignored`
+      );
+    }
+    return { timed: false };
+  }
+  const match = typeof options.duration === "string" ? DURATION.exec(options.duration.trim()) : null;
+  const amount = match ? Number(match[1]) : 0;
+  if (!match || amount <= 0) {
+    console_.error(
+      `${who}: duration must be a time above zero, in s or ms, as a string, such as "1.5s" or ` +
+        `"800ms", not ${String(JSON.stringify(options.duration))}, so nothing is animated`
+    );
+    return null;
+  }
+  if (options.end !== undefined) {
+    console_.error(
+      `${who}: takes end or duration, not both. With end, it follows scrolling to the end; ` +
+        `with duration, it plays over time from the start. So nothing is animated`
+    );
+    return null;
+  }
+  let ease = options.ease ?? DEFAULT_EASE;
+  if (!Object.hasOwn(EASES, ease)) {
+    console_.error(
+      `${who}: unknown ease ${String(JSON.stringify(ease))}; using ${JSON.stringify(DEFAULT_EASE)}. ` +
+        `Eases: ${Object.keys(EASES).join(", ")}`
+    );
+    ease = DEFAULT_EASE;
+  }
+  return { timed: true, seconds: match[2] === "ms" ? amount / 1000 : amount, ease };
+}
+
+// True for a plain options object, not a lookup, trigger, array or null.
+function isPlainObject(value) {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    !(value instanceof Collection) &&
+    !(value instanceof Trigger)
+  );
+}
+
+// Reads [from, to] as two numbers. Returns [from, to], or null after an error. example shows a
+// good value in the message; range, if given, limits both numbers.
+function parsePair(who, name, value, example, range) {
+  if (!Array.isArray(value) || value.length !== 2) {
+    console_.error(`${who}: ${name} takes [from, to], such as ${example}, so it is ignored`);
+    return null;
+  }
+  if (value.some((v) => typeof v === "string")) {
+    console_.error(
+      `${who}: ${name} takes plain numbers, such as ${example}. Drawings use their own units, ` +
+        `those of their viewBox, not px or %, so it is ignored`
+    );
+    return null;
+  }
+  if (!value.every((v) => typeof v === "number" && Number.isFinite(v))) {
+    console_.error(`${who}: ${name} takes two numbers, such as ${example}, so it is ignored`);
+    return null;
+  }
+  if (range && !value.every((v) => v >= range[0] && v <= range[1])) {
+    console_.error(
+      `${who}: ${name} values must be from ${range[0]} to ${range[1]}, such as ${example}, so it ` +
+        `is ignored`
+    );
+    return null;
+  }
+  return [value[0], value[1]];
+}
+
+// Reads a lookup that must have found exactly one part of a drawing. Returns its member, or null
+// after an error. what names it in messages, such as "follow's path".
+function singlePart(who, name, what, value) {
+  const member = single(who, what, value, `${name} is ignored`);
+  if (member && !isPart(member.node)) {
+    console_.error(
+      `${who}: ${what} must be a part of a drawing, found with Part(), but ${member.label} ` +
+        `isn't, so ${name} is ignored`
+    );
+    return null;
+  }
+  return member;
+}
+
+// True for a part with a length along its outline, which can be drawn or followed.
+function hasLength(node) {
+  return node instanceof SVGGeometryElement && node.getTotalLength() > 0;
+}
+
+const FOLLOW_KEYS = ["path", "along", "orient", "startOnPath"];
+
+// Reads follow: { path, along, orient, startOnPath }. Returns
+//
+//   { path, along: [from, to], orient: null or degrees, startOnPath }
+//
+// with path a member, or null after an error. What depends on the part that follows is
+// checked by layerFor().
+function parseFollow(who, value) {
+  const example = '{ path: drawing.Part("curve"), along: [0, 1] }';
+  if (!isPlainObject(value)) {
+    console_.error(`${who}: follow takes options such as ${example}, so it is ignored`);
+    return null;
+  }
+  for (const key of Object.keys(value)) {
+    if (!FOLLOW_KEYS.includes(key)) {
+      console_.warn(`${who}: unknown option ${JSON.stringify(key)} in follow, ignored. Options: ${FOLLOW_KEYS.join(", ")}`);
+    }
+  }
+  if (!(value.path instanceof Collection)) {
+    console_.error(
+      `${who}: follow needs a path, a lookup of one part of the same drawing, such as ` +
+        `${example}, so it is ignored`
+    );
+    return null;
+  }
+  const path = singlePart(who, "follow", "follow's path", value.path);
+  if (!path) {
+    return null;
+  }
+  if (!hasLength(path.node)) {
+    console_.error(
+      `${who}: follow's path must be a shape with a length, such as a path, line or rect, ` +
+        `but ${path.label} has none, so follow is ignored`
+    );
+    return null;
+  }
+  const along = value.along === undefined ? [0, 1] : parsePair(who, "follow's along", value.along, "along: [0, 0.4]", [0, 1]);
+  if (!along) {
+    return null;
+  }
+  let orient = null;
+  if (value.orient === true) {
+    orient = 0;
+  } else if (typeof value.orient === "number" && Number.isFinite(value.orient)) {
+    orient = value.orient;
+  } else if (value.orient !== undefined && value.orient !== false) {
+    console_.error(
+      `${who}: follow's orient takes true, or a number of degrees for a part drawn facing ` +
+        `another way than right, such as orient: 90, so follow is ignored`
+    );
+    return null;
+  }
+  if (value.startOnPath !== undefined && typeof value.startOnPath !== "boolean") {
+    console_.error(`${who}: follow's startOnPath takes true or false, so follow is ignored`);
+    return null;
+  }
+  return { path, along, orient, startOnPath: value.startOnPath === true };
+}
+
+// Reads pointAt: a lookup of one part, [x, y] in the drawing's units, or { target, offset }.
+// Returns { target: member or null, point: [x, y] or null, offset: degrees }, or null after
+// an error. What depends on the part that points is checked by layerFor().
+function parsePointAt(who, value) {
+  const example = 'pointAt: drawing.Part("peak"), pointAt: [60, 20] or pointAt: { target, offset: 90 }';
+  let target = value;
+  let offset = 0;
+  if (isPlainObject(value)) {
+    for (const key of Object.keys(value)) {
+      if (key !== "target" && key !== "offset") {
+        console_.warn(`${who}: unknown option ${JSON.stringify(key)} in pointAt, ignored. Options: target, offset`);
+      }
+    }
+    target = value.target;
+    if (value.offset !== undefined) {
+      if (typeof value.offset !== "number" || !Number.isFinite(value.offset)) {
+        console_.error(`${who}: pointAt's offset takes a number of degrees, such as offset: 90, so pointAt is ignored`);
+        return null;
+      }
+      offset = value.offset;
+    }
+  }
+  if (target instanceof Collection) {
+    const member = singlePart(who, "pointAt", "pointAt's target", target);
+    return member ? { target: member, point: null, offset } : null;
+  }
+  if (Array.isArray(target)) {
+    const point = parsePair(who, "pointAt's point", target, "pointAt: [60, 20]");
+    return point ? { target: null, point, offset } : null;
+  }
+  console_.error(`${who}: pointAt takes a part or a point, such as ${example}, so it is ignored`);
+  return null;
+}
+
+// Reads Animate()'s properties. Returns
+//
+//   { background: [{ name, css, from, to }], drawing: [{ name, ...spec }] }
+//
+// with background values rebuilt from the parsed numbers, so nothing from the page reaches
+// GSAP unchecked. A property that can't be used is reported and left out. Whether a property
+// suits each member, a part of a drawing or not, is checked by Animate().
 function parseProperties(who, options) {
-  const properties = [];
-  const names = Object.keys(PROPERTIES).join(", ");
+  const background = [];
+  const drawing = [];
+  const names = [...Object.keys(PROPERTIES), ...Object.keys(DRAWING_PROPERTIES)].join(", ");
   for (const [name, value] of Object.entries(options)) {
     if (RANGE_KEYS.includes(name)) {
+      continue;
+    }
+    if (Object.hasOwn(DRAWING_PROPERTIES, name)) {
+      const { quantity, absolute, example, range } = DRAWING_PROPERTIES[name];
+      const spec =
+        name === "follow"
+          ? parseFollow(who, value)
+          : name === "pointAt"
+            ? parsePointAt(who, value)
+            : parsePair(who, name, value, example, range);
+      if (spec) {
+        drawing.push({ name, quantity, absolute, value: spec });
+      }
       continue;
     }
     if (!Object.hasOwn(PROPERTIES, name)) {
@@ -904,9 +1156,426 @@ function parseProperties(who, options) {
       );
       continue;
     }
-    properties.push({ name, css, from: `${Number(from[1])}${from[2]}`, to: `${Number(to[1])}${to[2]}` });
+    background.push({ name, css, from: `${Number(from[1])}${from[2]}`, to: `${Number(to[1])}${to[2]}` });
   }
-  return properties;
+  return { background, drawing };
+}
+
+// Layers
+//
+// Each Animate() call on a part of a drawing adds one layer per property, kept in the order the
+// script made them. Layers compose rather than fight: a relative layer (x, y, rotation, scale)
+// adds to its quantity, and an absolute one (follow, pointAt, opacity, draw) sets it outright
+// once its range has started. See "How layers compose" in specs/svg-animation.md.
+
+// Every animated part's motion, by node. Made when the part's first layer is added.
+const motions = new WeakMap();
+
+// The quantities a layer sets or adds to. follow with orient sets rotation as well.
+function quantitiesOf(layer) {
+  if (layer.name === "follow" && layer.value.orient !== null) {
+    return ["position", "rotation"];
+  }
+  return [layer.quantity];
+}
+
+// A layer's value at its progress, for layers whose value is [from, to].
+function valueOf(layer) {
+  const [from, to] = layer.value;
+  return from + (to - from) * layer.progress;
+}
+
+// Rounds a number for an attribute, so the markup stays readable.
+function round(value) {
+  return Number(value.toFixed(4)) || 0;
+}
+
+// The transform its author gave an element, as a matrix. For an element the runtime animates,
+// the one it had before the runtime wrote its own.
+function authorMatrix(node) {
+  const motion = motions.get(node);
+  if (motion) {
+    return motion.author;
+  }
+  const consolidated = node.transform?.baseVal.consolidate();
+  return consolidated ? DOMMatrix.fromMatrix(consolidated.matrix) : new DOMMatrix();
+}
+
+// Parts waiting to be drawn again, all at once after the current batch of scroll updates.
+const dirty = new Set();
+let flushQueued = false;
+
+// How many redraws one flush may make before the runtime gives up. Pointers aimed at each other
+// settle at once, since a turn about a part's centre doesn't move it, so this is a safety net.
+const MOST_REDRAWS = 1000;
+
+// Draws every waiting part. Drawing one may put others back on the list, such as a part
+// pointing at one that moved, so the list is read until it is empty.
+function flushMotions() {
+  flushQueued = false;
+  let redraws = 0;
+  while (dirty.size > 0) {
+    const [motion] = dirty;
+    dirty.delete(motion);
+    // A mistake in the runtime drawing one part mustn't stop the others being drawn.
+    try {
+      motion.render();
+    } catch (error) {
+      console_.error(`Animate(): drawing ${motion.label} failed, so it may be out of place:`, error);
+    }
+    if (++redraws > MOST_REDRAWS) {
+      console_.error(`Animate(): parts kept moving each other, so drawing stopped. Check pointAt and follow for a loop`);
+      dirty.clear();
+    }
+  }
+}
+
+// Parts with follow or pointAt, which depend on where other parts are.
+const trackers = new Set();
+
+// Tells the parts that depend on a node that it moved: those following a path inside it,
+// pointing at a part inside it, or inside it themselves.
+function moved(node) {
+  for (const motion of trackers) {
+    if (motion.dependsOn(node)) {
+      motion.changed();
+    }
+  }
+}
+
+// From an element's own coordinates to its drawing's units, as it is on screen now, with
+// every transform around it, the runtime's included. Both matrices include the page's own
+// position and any pin, which cancel out. getScreenCTM() gives the older SVGMatrix, whose
+// multiply() takes no DOMMatrix, so both are made DOMMatrix first.
+function liveToDrawing(node) {
+  const svg = DOMMatrix.fromMatrix(drawingOf(node).getScreenCTM());
+  return svg.inverse().multiply(DOMMatrix.fromMatrix(node.getScreenCTM()));
+}
+
+// The centre of a part's box, in its drawing's units, where it is now.
+function liveCentre(node) {
+  const box = node.getBBox();
+  const point = new DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(liveToDrawing(node));
+  return [point.x, point.y];
+}
+
+// Degrees, clockwise as on screen, of a direction in the drawing's units.
+function degrees(x, y) {
+  return (Math.atan2(y, x) * 180) / Math.PI;
+}
+
+// The turn from one angle to another, the shorter way round, from -180 to 180.
+function shortestTurn(from, to) {
+  return ((((to - from) % 360) + 540) % 360) - 180;
+}
+
+// Where a follow layer puts the part, and which way the path runs there: its point at the
+// fraction travelled, in the drawing's units, and the path's direction in degrees. Measured
+// on the path as it is now, as drawn.
+function pathAt(layer) {
+  const path = layer.value.path.node;
+  const [from, to] = layer.value.along;
+  const length = path.getTotalLength();
+  const at = length * (from + (to - from) * layer.progress);
+  const matrix = liveToDrawing(path);
+  // getPointAtLength() gives the older SVGPoint, which takes no DOMMatrix.
+  const pointAt = (length) => DOMPoint.fromPoint(path.getPointAtLength(length)).matrixTransform(matrix);
+  const point = pointAt(at);
+  // The direction from a little before the point to a little after it, one-sided at the ends.
+  const step = Math.min(0.05, length / 10000);
+  const before = pointAt(Math.max(0, at - step));
+  const after = pointAt(Math.min(length, at + step));
+  return { point: [point.x, point.y], direction: degrees(after.x - before.x, after.y - before.y) };
+}
+
+// A part of a drawing and its layers. It measures the part as its author drew it, once, before
+// writing anything, and redraws it only when one of its layers changes, or when a part it
+// follows or points at moves.
+class PartMotion {
+  constructor(node, label) {
+    this.node = node;
+    this.label = label;
+    this.layers = [];
+    this.author = authorMatrix(node);
+    this.authorText = node.getAttribute("transform");
+    // The part's centre as drawn, in its parent's coordinates: its box is in its own
+    // coordinates, before its author's transform.
+    const box = node.getBBox();
+    const centre = new DOMPoint(box.x + box.width / 2, box.y + box.height / 2).matrixTransform(this.author);
+    this.centre = [centre.x, centre.y];
+    // From the parent's coordinates to the drawing's units, through the authors' transforms of
+    // every group the part is inside. x and y move in these units. Animating a group moves
+    // what's inside it, but never changes the units its parts move in.
+    const svg = drawingOf(node);
+    let toDrawing = new DOMMatrix();
+    for (let el = node.parentElement; el && el !== svg; el = el.parentElement) {
+      toDrawing = authorMatrix(el).multiply(toDrawing);
+    }
+    this.fromDrawing = toDrawing.inverse();
+    // The nodes this part's follow and pointAt layers depend on.
+    this.depends = new Set();
+    this.length = null;
+    this.written = {};
+    motions.set(node, this);
+  }
+
+  add(layer) {
+    this.layers.push(layer);
+    const other = layer.name === "follow" ? layer.value.path : layer.name === "pointAt" ? layer.value.target : null;
+    if (other) {
+      this.depends.add(other.node);
+      trackers.add(this);
+    }
+    this.changed();
+  }
+
+  // True if this part must be drawn again when node moves.
+  dependsOn(node) {
+    for (const other of this.depends) {
+      if (node.contains(other)) {
+        return true;
+      }
+    }
+    return node !== this.node && node.contains(this.node);
+  }
+
+  // Asks for the part to be drawn again once the current scroll updates are done.
+  changed() {
+    dirty.add(this);
+    if (!flushQueued) {
+      flushQueued = true;
+      queueMicrotask(flushMotions);
+    }
+  }
+
+  // The layer an absolute quantity starts from before any of its layers has started, or null
+  // for the part as drawn. opacity and draw start from their first layer's from, so a part to
+  // be drawn or faded in is hidden from load. A follow with startOnPath puts the part on its
+  // path from load, turned with it if it has orient.
+  static #initial(layers) {
+    const first = layers.find((layer) => layer.absolute);
+    if (!first) {
+      return null;
+    }
+    if (first.quantity === "opacity" || first.quantity === "draw") {
+      return first;
+    }
+    return first.name === "follow" && first.value.startOnPath ? first : null;
+  }
+
+  // The base layer for a quantity, from the first n of its layers, and the relative layers
+  // that add to it. The base is the most recently made absolute layer that has started; the
+  // relative layers made before it no longer count.
+  static #stack(layers, n = layers.length) {
+    for (let i = n - 1; i >= 0; i--) {
+      if (layers[i].absolute && layers[i].started) {
+        return { base: layers[i], relative: layers.slice(i + 1, n).filter((layer) => !layer.absolute) };
+      }
+    }
+    const head = layers.slice(0, n);
+    return { base: PartMotion.#initial(head), relative: head.filter((layer) => !layer.absolute) };
+  }
+
+  #layersFor(quantity) {
+    return this.layers.filter((layer) => quantitiesOf(layer).includes(quantity));
+  }
+
+  // Works out each quantity from the layers and writes what changed.
+  render() {
+    const live = liveToDrawing(this.node.parentElement);
+    const [cx, cy] = this.centre;
+
+    // Position, as a move in the parent's coordinates. A follow puts the centre on its path,
+    // wherever the groups around the part now are. x and y add moves in the drawing's units.
+    let tx = 0;
+    let ty = 0;
+    const position = PartMotion.#stack(this.#layersFor("position"));
+    if (position.base) {
+      const [px, py] = pathAt(position.base).point;
+      const there = new DOMPoint(px, py).matrixTransform(live.inverse());
+      tx = there.x - cx;
+      ty = there.y - cy;
+    }
+    for (const layer of position.relative) {
+      const [dx, dy] = layer.name === "x" ? [valueOf(layer), 0] : [0, valueOf(layer)];
+      tx += this.fromDrawing.a * dx + this.fromDrawing.c * dy;
+      ty += this.fromDrawing.b * dx + this.fromDrawing.d * dy;
+    }
+
+    // Rotation in degrees, clockwise, about the part's centre at its new place. Pointing works
+    // from where the centre now is, and which way the part faces as drawn, both as on screen.
+    const centre = new DOMPoint(cx + tx, cy + ty).matrixTransform(live);
+    const facing = live.multiply(this.author);
+    const aiming = { centre: [centre.x, centre.y], facing: degrees(facing.a, facing.b) };
+    const rotation = this.#rotation(this.#layersFor("rotation"), undefined, aiming);
+
+    let scale = 1;
+    for (const layer of this.#layersFor("scale")) {
+      scale *= valueOf(layer);
+    }
+    this.#writeTransform(tx, ty, rotation, scale);
+
+    const opacity = PartMotion.#stack(this.#layersFor("opacity")).base;
+    this.#write("opacity", opacity ? String(round(valueOf(opacity))) : "");
+    const draw = PartMotion.#stack(this.#layersFor("draw")).base;
+    this.#writeDraw(draw ? valueOf(draw) : null);
+  }
+
+  // The rotation from the first n rotation layers. A pointAt turns from the rotation the
+  // layers before it give, so it is worked out from them first.
+  #rotation(layers, n = layers.length, aiming) {
+    const { base, relative } = PartMotion.#stack(layers, n);
+    let rotation = 0;
+    if (base) {
+      rotation = this.#aim(base, aiming, () => this.#rotation(layers, layers.indexOf(base), aiming));
+    }
+    for (const layer of relative) {
+      rotation += valueOf(layer);
+    }
+    return rotation;
+  }
+
+  // The rotation an absolute rotation layer gives: along its path for a follow with orient, or
+  // towards its target for a pointAt, turning from before() over its range. Forward is the
+  // part's own +x direction as drawn, turned by orient or offset.
+  #aim(layer, aiming, before) {
+    if (layer.name === "follow") {
+      return pathAt(layer).direction + layer.value.orient - aiming.facing;
+    }
+    const { target, point, offset } = layer.value;
+    const [x, y] = target ? liveCentre(target.node) : point;
+    const towards = degrees(x - aiming.centre[0], y - aiming.centre[1]) + offset - aiming.facing;
+    if (layer.progress >= 1) {
+      return towards;
+    }
+    const from = before();
+    return from + shortestTurn(from, towards) * layer.progress;
+  }
+
+  // Puts the runtime's transform in front of the author's, in the transform attribute: the
+  // move, then turning and scaling about the part's centre at its new place, then the author's
+  // own transform. A CSS transform would replace the attribute, so it isn't used.
+  #writeTransform(tx, ty, rotation, scale) {
+    let text = this.authorText;
+    if (round(tx) !== 0 || round(ty) !== 0 || round(rotation) !== 0 || round(scale) !== 1) {
+      const [cx, cy] = this.centre;
+      const own =
+        `translate(${round(cx + tx)} ${round(cy + ty)}) rotate(${round(rotation)}) ` +
+        `scale(${round(scale)}) translate(${round(-cx)} ${round(-cy)})`;
+      text = text ? `${own} ${text}` : own;
+    }
+    if (text !== (this.written.transform ?? this.authorText)) {
+      if (text === null) {
+        this.node.removeAttribute("transform");
+      } else {
+        this.node.setAttribute("transform", text);
+      }
+      this.written.transform = text;
+      moved(this.node);
+    }
+  }
+
+  // Shows the fraction of the stroke drawn, from its start, with a dash as long as the drawn
+  // part and a gap longer than the rest. null leaves the stroke as drawn. At 0 the stroke is
+  // hidden, since a dash of no length still shows its line caps.
+  #writeDraw(fraction) {
+    if (fraction === null || fraction >= 1) {
+      this.#write("strokeDasharray", "");
+      this.#write("strokeOpacity", "");
+      return;
+    }
+    // A pathLength attribute rescales dashes to the length its author gave.
+    this.length ??= this.node.hasAttribute("pathLength")
+      ? Number(this.node.getAttribute("pathLength"))
+      : this.node.getTotalLength();
+    const length = this.length;
+    this.#write("strokeDasharray", `${round(fraction * length)} ${round(length + 1)}`);
+    this.#write("strokeOpacity", fraction <= 0 ? "0" : "");
+  }
+
+  // Sets an inline style property, only when it changes. "" removes it, which restores what
+  // the drawing's own attributes say.
+  #write(property, value) {
+    if ((this.written[property] ?? "") !== value) {
+      this.node.style[property] = value;
+      this.written[property] = value;
+    }
+  }
+}
+
+// Names a collection's members in messages: the first few, then how many more.
+function listLabels(members) {
+  if (members.length === 0) {
+    return "nothing";
+  }
+  const shown = members.slice(0, 3).map((member) => member.label).join(", ");
+  return members.length > 3 ? `${shown} and ${members.length - 3} more` : shown;
+}
+
+// The drawing a part belongs to: its inlined <svg>.
+function drawingOf(node) {
+  return node.closest(IMAGE_SVG);
+}
+
+// Checks a parsed drawing property against the part it animates, and returns the layer, or
+// null after an error. Some checks need the part: whether it has a stroke to draw, whether a
+// path or target is in its drawing, and whether it is the part's first follow.
+function layerFor(who, member, property, earlier) {
+  const { name, quantity, absolute, value } = property;
+  const node = member.node;
+  const ignored = `so ${name} is ignored`;
+  const other = (what, part) => {
+    if (part.node === node) {
+      console_.error(`${who}: ${member.label} can't ${what} itself, ${ignored}`);
+      return true;
+    }
+    if (drawingOf(part.node) !== drawingOf(node)) {
+      console_.error(`${who}: ${part.label} isn't in the same drawing as ${member.label}, ${ignored}`);
+      return true;
+    }
+    return false;
+  };
+  const layer = { name, quantity, absolute, value };
+  if (name === "draw") {
+    if (!(node instanceof SVGGeometryElement)) {
+      console_.error(
+        `${who}: draw needs a shape with a stroke, such as a path, line or rect, but ` +
+          `${member.label} is a <${node.localName}>, ${ignored}`
+      );
+      return null;
+    }
+    if (getComputedStyle(node).strokeDasharray !== "none") {
+      console_.error(
+        `${who}: ${member.label} has its own stroke-dasharray, which draw would replace, ${ignored}`
+      );
+      return null;
+    }
+  } else if (name === "follow") {
+    if (other("follow", value.path)) {
+      return null;
+    }
+    if (value.startOnPath && earlier.some((layer) => layer.name === "follow")) {
+      console_.error(
+        `${who}: startOnPath works only on a part's first follow, and ${member.label} already ` +
+          `has one, so startOnPath is ignored`
+      );
+      layer.value = { ...value, startOnPath: false };
+    }
+  } else if (name === "pointAt" && value.target) {
+    if (other("point at", value.target)) {
+      return null;
+    }
+    // Turning a group would move a target inside it, and a part moving inside a group moves
+    // the group's centre: either way, each turn would move what it points at.
+    if (value.target.node.contains(node) || node.contains(value.target.node)) {
+      console_.error(
+        `${who}: ${member.label} can't point at ${value.target.label}, because one is inside ` +
+          `the other and turning would move the target, ${ignored}`
+      );
+      return null;
+    }
+  }
+  return layer;
 }
 
 // States
@@ -960,6 +1629,14 @@ const AFTER = 2;
 //
 //   enter(direction), leave(direction)   direction is "down" or "up"
 //   progress(value)                      from 0 at the start of the range to 1 at the end
+//   refreshed()                          optional: after the range is measured, and its
+//                                        events for where the reader is have been reported
+//
+// enter and leave also get ScrollTrigger's own object, for its start, end and scroll(). It
+// stays inside this module.
+//
+// A start with a below, such as "10%", has its viewport line that far lower on the screen, so
+// the range starts that much sooner, as a share of ScrollTrigger's own viewport height.
 //
 // The reader is before, in or after the range. The range includes its start and excludes its
 // end, so ranges that meet never overlap or leave a gap. Events are worked out from the change in
@@ -974,18 +1651,18 @@ const AFTER = 2;
 function watch(label, ends, handlers, warn, extra = {}) {
   let state = BEFORE;
 
-  const update = (value) => {
+  const update = (value, trigger) => {
     const next = value <= 0 ? BEFORE : value >= 1 ? AFTER : ACTIVE;
     if (next === state && next !== ACTIVE) {
       return;
     }
     const direction = next > state ? "down" : "up";
     if (state !== ACTIVE && next !== state) {
-      handlers.enter(direction);
+      handlers.enter(direction, trigger);
     }
     handlers.progress(value);
     if (next !== ACTIVE && next !== state) {
-      handlers.leave(direction);
+      handlers.leave(direction, trigger);
     }
     state = next;
   };
@@ -1005,8 +1682,10 @@ function watch(label, ends, handlers, warn, extra = {}) {
   // begins a pixel early ("center+=1" moves the viewport line a pixel down), and progress is
   // already above 0 on the start pixel. A pin keeps its exact start, because GSAP holds it
   // from ScrollTrigger's own start, and a pin's range is never shared.
-  const lead = extra.pin ? 0 : 1;
-  const start = lead ? `${ends.start.edges}+=${lead}` : ends.start.edges;
+  // A start moved lower by below needs no lead: nothing meets it exactly.
+  const below = ends.start.below;
+  const lead = extra.pin || below ? 0 : 1;
+  const start = below ? `${ends.start.edges}+=${below}` : lead ? `${ends.start.edges}+=${lead}` : ends.start.edges;
 
   ScrollTrigger.create({
     trigger: ends.start.member.node,
@@ -1015,7 +1694,7 @@ function watch(label, ends, handlers, warn, extra = {}) {
     markers: DEBUG,
     id: DEBUG ? label : undefined,
     ...extra,
-    onUpdate: (trigger) => update(trigger.progress),
+    onUpdate: (trigger) => update(trigger.progress, trigger),
     onRefresh: (trigger) => {
       const furthest = ScrollTrigger.maxScroll(window);
       // ScrollTrigger moves the end of a backwards range to a hundredth of a pixel past its start.
@@ -1032,9 +1711,74 @@ function watch(label, ends, handlers, warn, extra = {}) {
             : "the page ends before the range ends, so it never finishes at this size"
         );
       }
-      update(trigger.progress);
+      update(trigger.progress, trigger);
+      handlers.refreshed?.();
     },
   });
+}
+
+// Playing over time
+
+// How far back past its start line the reader must scroll before a time-driven animation plays
+// backwards, as a share of the viewport's height. Hovering at the line never reverses it.
+const HYSTERESIS = "10%";
+
+// Plays a time-driven animation: forward over its duration when the reader scrolls down past
+// its start line, and backward to where it began when they scroll back up past the line by
+// more than HYSTERESIS. Turning round while it plays carries on from where it is. apply(value)
+// gets its eased progress, from 0 to 1.
+//
+// Nobody could see it play, so it finishes at once, when the page first loads past the line,
+// when the line is crossed while the reader is more than a screen past it, as after a jump or
+// a link, or when shown, the element whose look it changes, is wholly off screen as the line is
+// crossed. start is the parsed start end, anchored.
+function playOverTime(label, start, timing, shown, apply, warn) {
+  const state = { value: 0 };
+  // A paused tween of a plain number: GSAP sees nothing from the page.
+  const tween = gsap.to(state, {
+    value: 1,
+    duration: timing.seconds,
+    ease: EASES[timing.ease],
+    paused: true,
+    onUpdate: () => apply(state.value),
+  });
+  const finish = (value) => {
+    tween.pause();
+    tween.progress(value);
+    apply(state.value);
+  };
+  let loaded = false;
+  // The range runs from HYSTERESIS before the start line to the line itself: after it, the
+  // animation plays forward; before it, backward; inside it, nothing changes.
+  const ends = { start: { ...start, below: HYSTERESIS }, end: start };
+  watch(
+    label,
+    ends,
+    {
+      enter() {},
+      progress() {},
+      leave: (direction, trigger) => {
+        const forward = direction === "down";
+        const scroll = trigger.scroll();
+        const past = forward ? scroll - trigger.end : trigger.start - scroll;
+        const box = shown.getBoundingClientRect();
+        const offScreen = box.bottom <= 0 || box.top >= innerHeight;
+        if (!loaded || past > innerHeight || offScreen) {
+          finish(forward ? 1 : 0);
+        } else if (forward) {
+          tween.play();
+        } else {
+          tween.reverse();
+        }
+      },
+      refreshed: () => {
+        loaded = true;
+      },
+    },
+    // watch() speaks of a range; here only the start line matters.
+    (message) =>
+      warn(/the page ends before/.test(message) ? "the page ends before its start, so it never plays at this size" : message)
+  );
 }
 
 // Triggers
@@ -1362,16 +2106,26 @@ class Collection {
       );
       return this;
     }
-    const properties = parseProperties(who, options);
-    if (properties.length === 0) {
+    // Mistakes in the options name what was to be animated.
+    const named = `${who} on ${listLabels(this.#members)}`;
+    const timing = parseTiming(named, options);
+    if (!timing) {
+      return this;
+    }
+    const { background, drawing } = parseProperties(named, options);
+    if (background.length === 0 && drawing.length === 0) {
       // A property that was given but couldn't be used has been reported already.
       if (Object.keys(options).every((key) => RANGE_KEYS.includes(key))) {
-        console_.error(`${who}: no properties to animate, such as backgroundY: ["0%", "100%"]`);
+        console_.error(
+          `${who}: no properties to animate, such as backgroundY: ["0%", "100%"], or ` +
+            `opacity: [0, 1] on a part of a drawing`
+        );
       }
       return this;
     }
 
-    // Makes the trigger for the member at an index, or returns null if there is none.
+    // Makes the trigger for the member at an index, or returns null if there is none. A
+    // time-driven animation uses only its trigger's start.
     let triggerFor;
     if (options.trigger !== undefined) {
       if (!(options.trigger instanceof Trigger)) {
@@ -1388,6 +2142,19 @@ class Collection {
         console_.log("Animate: nothing to animate");
       }
       triggerFor = () => options.trigger;
+    } else if (timing.timed) {
+      // Only a start: the animation plays over time once the start is crossed.
+      const start = parseEnd(who, "start", options.start, false);
+      if (this.#members.length === 0) {
+        console_.log("Animate: nothing to animate");
+      }
+      triggerFor = (member) => {
+        if (!start) {
+          return null;
+        }
+        const own = { ...start, member: start.member ?? member };
+        return new Trigger(member.label, { start: own, end: own }, member);
+      };
     } else {
       const triggers = this.#triggers("Animate", { start: options.start, end: options.end });
       triggerFor = (member, i) => triggers[i] ?? null;
@@ -1395,14 +2162,72 @@ class Collection {
 
     this.#members.forEach((member, i) => {
       if (isPart(member.node)) {
-        console_.error(
-          `${who}: ${member.label} is a part of a drawing, and Animate() has no properties for ` +
-            `drawing parts yet, so it isn't animated`
-        );
+        for (const property of background) {
+          console_.error(
+            `${who}: ${member.label} is a part of a drawing, and ${property.name} is only for ` +
+              `sections and other elements of the lesson, so it is ignored`
+          );
+        }
+        const earlier = motions.get(member.node)?.layers ?? [];
+        const fresh = drawing.map((property) => layerFor(who, member, property, earlier)).filter(Boolean);
+        const trigger = triggerFor(member, i);
+        const ends = trigger && endsOf(trigger);
+        if (fresh.length === 0 || !ends) {
+          return;
+        }
+        const motion = motions.get(member.node) ?? new PartMotion(member.node, member.label);
+        for (const layer of fresh) {
+          // Before its range, or before it plays, progress is 0 and the layer hasn't started.
+          Object.assign(layer, { progress: 0, started: false });
+          motion.add(layer);
+        }
+        if (timing.timed) {
+          // The call's layers play together, as one.
+          // A part may be outside its drawing's visible area on purpose, so whether it can be
+          // seen is judged by the whole drawing.
+          playOverTime(
+            `Animate ${member.label}`,
+            ends.start,
+            timing,
+            drawingOf(member.node),
+            (value) => {
+              for (const layer of fresh) {
+                layer.progress = value;
+                layer.started = value > 0;
+              }
+              motion.changed();
+            },
+            warnerOf(trigger)
+          );
+          return;
+        }
+        for (const layer of fresh) {
+          // Each layer follows its own range: after it, progress is 1.
+          watch(
+            `Animate ${layer.name} ${member.label}`,
+            ends,
+            {
+              enter() {},
+              leave() {},
+              progress: (value) => {
+                layer.progress = value;
+                layer.started = value > 0;
+                motion.changed();
+              },
+            },
+            warnerOf(trigger)
+          );
+        }
         return;
       }
+      for (const property of drawing) {
+        console_.error(
+          `${who}: ${member.label} isn't a part of a drawing, and ${property.name} is only for ` +
+            `parts, found with Part(), so it is ignored`
+        );
+      }
       const done = animated.get(member.node) ?? new Set();
-      const fresh = properties.filter((property) => {
+      const fresh = background.filter((property) => {
         if (done.has(property.name)) {
           console_.error(
             `${who}: ${member.label} already animates ${property.name}, and each property can ` +
@@ -1433,6 +2258,10 @@ class Collection {
         to[property.css] = property.to;
       }
       const tween = gsap.fromTo(member.node, from, to);
+      if (timing.timed) {
+        playOverTime(`Animate ${member.label}`, ends.start, timing, member.node, (value) => tween.progress(value), warnerOf(trigger));
+        return;
+      }
       watch(
         `Animate ${member.label}`,
         ends,

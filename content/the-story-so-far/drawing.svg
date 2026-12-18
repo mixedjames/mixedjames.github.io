@@ -24,12 +24,12 @@
      inkscape:deskcolor="#d1d1d1"
      inkscape:document-units="mm"
      inkscape:zoom="1.0482005"
-     inkscape:cx="207.49847"
-     inkscape:cy="274.27959"
-     inkscape:window-width="1920"
-     inkscape:window-height="1022"
+     inkscape:cx="208.45249"
+     inkscape:cy="274.75659"
+     inkscape:window-width="1712"
+     inkscape:window-height="961"
      inkscape:window-x="0"
-     inkscape:window-y="30"
+     inkscape:window-y="34"
      inkscape:window-maximized="0"
      inkscape:current-layer="layer1" />
   <defs
@@ -61,8 +61,8 @@
     <path
        id="followMe1"
        style="fill:none;stroke:#ffffff;stroke-width:0.529167"
-       d="m 18.417335,13.378087 h 46.832388 m 5.820833,0 h 41.011554 c 2.93158,0 5.29167,2.360083 5.29167,5.291667 v 94.674436 c 0,2.93158 -2.36009,5.29166 -5.29167,5.29166 H 18.417335 c -2.931583,0 -5.291666,-2.36008 -5.291666,-5.29166 V 18.669754 c 0,-2.931584 2.360083,-5.291667 5.291666,-5.291667"
-       sodipodi:nodetypes="cccsssssssc" />
+       d="m 71.070556,13.378087 h 41.011554 c 2.93158,0 5.29167,2.360083 5.29167,5.291667 v 94.674436 c 0,2.93158 -2.36009,5.29166 -5.29167,5.29166 H 18.417335 c -2.931583,0 -5.291666,-2.36008 -5.291666,-5.29166 V 18.669754 c 0,-2.931584 2.360083,-5.291667 5.291666,-5.291667 h 46.832388"
+       sodipodi:nodetypes="cssssssscc" />
     <path
        style="fill:none;stroke:#ffffff;stroke-width:0.529167;marker-end:url(#marker2)"
        d="M 8.3297518,6.5628347 H 12.873253"

@@ -407,8 +407,10 @@ drawing.Part("followMe1").Class("lit", { start: "etop vbottom", end: "ebottom vt
 - `Element()` and `Section()` on a part find nothing; `SectionAfter()` and `SectionBefore()`
   are errors, as for anything that isn't a section.
 - Parts work with `Log()` and `Class()`, which puts the state on the part itself, so the
-  page's stylesheet can change its stroke, fill or opacity. They can be a trigger's anchor.
-  They can't be pinned, animated or have a drop zone next to them yet: each is an error.
+  page's stylesheet can change its stroke, fill or opacity. They can be a trigger's anchor,
+  and `Animate()` can draw, move, turn, scale and fade them (see
+  [Animating drawings](#animating-drawings)). They can't be pinned or have a drop zone next to
+  them: each is an error.
 - A part's edges, as an anchor, are those of its shape, without its stroke or markers. A
   straight horizontal line has no height, so a range on it alone is a single point.
 - Ranges anchored on a part of a pinned image are measured where the part would be if the
@@ -426,6 +428,7 @@ drawing.Part("followMe1").Class("lit", { start: "etop vbottom", end: "ebottom vt
 | `collection.Pin({ start, drop })` | Holds one element from the start until it lands in a drop zone. |
 | `collection.Animate({ start, end, ...properties })` | Changes properties of each member as the reader scrolls through its own trigger's range. |
 | `collection.Animate({ trigger, ...properties })` | The same, for every member on one trigger made with `Page.Trigger()`. |
+| `collection.Animate({ start, duration, ease, ...properties })` | Plays the change over time once the reader scrolls past the start. A trigger may be given instead of `start`; only its start is used. |
 | `collection.Class(name, { start, end })` | Gives each member a named state while the reader is in its own trigger's range. |
 | `collection.Class(name, trigger)` | The same, for every member on one trigger made with `Page.Trigger()`. |
 
@@ -545,10 +548,15 @@ Page.Element("Diagram").Pin({
 
 ### Animating
 
-`Animate()` changes a property of each member in step with scrolling: at the start of the range
-the property has its first value, at the end its second, and in between it moves evenly with
-the reader's progress. Scrolling back runs it backwards. Before the range, the property keeps
-its first value; after it, its second.
+`Animate()` changes properties of each member from a first value to a second. It does so in one
+of two ways:
+
+- **Following scrolling**, with `start` and `end`: at the start of the range each property has
+  its first value, at the end its second, and in between it moves evenly with the reader's
+  progress. Scrolling back runs it backwards. Before the range, the property keeps its first
+  value; after it, its second.
+- **Over time**, with `start` and `duration`: once the reader scrolls past the start, it plays
+  by itself (see [Playing over time](#playing-over-time)).
 
 The page's stylesheet decides how things look. The script only moves them.
 
@@ -565,21 +573,24 @@ Page.Section("Kidney Scene").Animate({
 backgrounds. To share one range between several actions, make a trigger and pass it as
 `trigger` instead of `start` and `end`.
 
-Each property takes a pair of values, `[from, to]`. Both must be strings in the same unit.
+Sections and other elements of the lesson have these properties. Each takes a pair of values,
+`[from, to]`, both strings in the same unit:
 
 | Property | Values | What it moves |
 |---|---|---|
 | `backgroundX` | `%` or `px` | The background's horizontal position, as in CSS `background-position-x` |
 | `backgroundY` | `%` or `px` | The background's vertical position, as in CSS `background-position-y` |
 
-More properties will follow. Any other name is an error, and that property is ignored; the
-rest of the animation still runs. A bad value is an error too, and its property is ignored.
-`start`, `end` and `trigger` are never properties.
+Parts of drawings have properties of their own (see [Animating drawings](#animating-drawings)).
+A property for drawings on anything else, or a background property on a part, is an error.
 
-Parts of drawings can't be animated yet: `Animate()` on one is an error.
+Any other name is an error, and that property is ignored; the rest of the animation still runs.
+A bad value is an error too, and its property is ignored. `start`, `end`, `trigger`,
+`duration` and `ease` are never properties.
 
-For now, each property of a member can be animated only once. A second `Animate()` of the same
-property on the same member is an error and is ignored.
+For now, each property of a section or element can be animated only once. A second
+`Animate()` of the same property on the same member is an error and is ignored. Parts of
+drawings are different: their animations stack.
 
 #### Moving backgrounds
 
@@ -645,6 +656,162 @@ picture in `assets` in `index.json`.
   sections, so a panel's padding would be ignored.
 
 [`content/animate-demo/`](content/animate-demo/) shows each of these.
+
+#### Playing over time
+
+Give `duration` instead of `end`, and the animation plays by itself once the reader scrolls
+down past its start, rather than following the scrolling:
+
+```js
+// When paragraph 2's top reaches the middle of the screen, the square makes a full turn.
+square.Animate({
+  start: { anchor: section.Element({ type: "paragraph", index: 2 }), edges: "etop vcenter" },
+  duration: "1.5s",
+  rotation: [0, 360],
+});
+```
+
+- `duration` is a time in `s` or `ms`, as a string, such as `"1.5s"` or `"800ms"`. Giving
+  both `duration` and `end` is an error, and nothing is animated.
+- `ease` shapes the movement: `"linear"`, `"in"` (starts slowly), `"out"` (ends slowly) or
+  `"in-out"` (both, the default). `ease` works only with `duration`: an animation that follows
+  scrolling always moves evenly, and `ease` on one is an error.
+- A trigger made with `Page.Trigger()` may be given instead of `start`. Only its start is used.
+- **Scrolling back** past the start plays it backwards to where it began, but only once the
+  reader is a little way back: a tenth of the screen's height. So a reader who stops near the
+  start line, or nudges the page up and down, never sets it flickering back and forth.
+- **Turning round** while it plays carries on from where it is, without a jump.
+- **It finishes at once, without playing,** when nobody could see it play: when the page loads
+  below the start, as from a link; when the reader jumps more than a screen past the start;
+  or when what it changes (the drawing, or the section) is off screen as the start is crossed.
+- A start the page can't scroll to never plays, and the console warns.
+- Animations still play for readers who have asked their device for reduced motion. That is
+  deferred, because the effects are kept gentle.
+
+#### Animating drawings
+
+The parts of a drawing in an SVG image (see [Parts of drawings](#parts-of-drawings)) can be
+drawn, moved, turned, scaled and faded:
+
+```js
+const section = Page.Section("Animated Images Section Marker");
+const drawing = section.Element({ type: "image", index: 0 });
+const atMiddle = (index) => ({
+  anchor: section.Element({ type: "paragraph", index }),
+  edges: "etop vcenter",
+});
+
+drawing.Part("curve").Animate({ start: atMiddle(0), end: atMiddle(1), draw: [0, 1] });
+```
+
+| Property | Example | What it does |
+|---|---|---|
+| `draw` | `[0, 1]` | Draws the part's line from its start: the fraction of the line shown |
+| `opacity` | `[0, 1]` | Fades the part, as CSS `opacity`. Works on groups too |
+| `x`, `y` | `[0, 20]` | Moves the part across and down, by this much |
+| `rotation` | `[0, 90]` | Turns the part clockwise about its centre, by this many degrees |
+| `scale` | `[1, 1.5]` | Grows or shrinks the part about its centre, by this factor |
+| `follow` | `{ path: drawing.Part("curve") }` | Moves the part along another part's line |
+| `pointAt` | `drawing.Part("peak")` | Turns the part to face another part, or a point |
+
+- **Values are plain numbers, in the drawing's own units,** those of its viewBox, whatever size
+  the drawing is on screen, and whatever groups the part is inside. A string such as `"20px"`
+  is an error.
+- **Hold the drawing while it animates.** Pin it (see [Pinning](#pinning)) and anchor the
+  ranges on the text scrolling past, not on the drawing or its parts, which are measured where
+  they would be if the drawing weren't held. The one exception is the pin's own start: a range
+  can start with the same edges on the drawing, as in `the-story-so-far`.
+- **A part's centre** is the middle of its shape's box, without its stroke or markers.
+- **The drawing's own transforms are kept.** Movement is added in front of any transform the
+  part already has.
+
+**`draw`** works on shapes with a line: paths, lines, polylines, polygons, rectangles, circles
+and ellipses. On a group, it is an error. It replaces the line's dashes, so a part that is
+already dashed is an error too. A part to be drawn is hidden from the page's load until its
+range starts. A line made of several pieces is drawn piece by piece, in order. An arrowhead
+(marker) at the line's end shows at its place from the start, however little of the line is
+drawn, so give an arrowhead its own part if it should arrive with the line.
+
+**`follow`** puts the part's centre on another part's line, `path`, which must be one part of
+the same drawing with a line:
+
+```js
+arrow.Animate({
+  start: atMiddle(1),
+  end: atMiddle(2),
+  follow: { path: drawing.Part("curve"), along: [0, 0.4], orient: true, startOnPath: true },
+});
+```
+
+- `along: [from, to]` is the stretch of the line travelled, as fractions of its length: the
+  default `[0, 1]` is all of it. One line can guide several steps, such as `[0, 0.4]` and then
+  `[0.4, 0.7]`. The part moves at an even speed along the line. Where the line is in pieces, it
+  jumps the gap.
+- `orient: true` turns the part with the line's direction. It takes the part's right-hand side,
+  as drawn, as its front. A number turns it as well by that many degrees, for a part drawn
+  facing another way: `orient: 90` for an arrow drawn pointing up.
+- `startOnPath: true` puts the part on the line, at `along`'s first value, from the page's
+  load, so it doesn't jump there when the range starts. It applies only to a part's first
+  `follow`; on a later one it is an error. Without it, the part jumps onto the line when the
+  range starts. A part placed on a line before the line is drawn is visible from load: fade it
+  in with `opacity` if it should wait.
+- The part follows the line where it is now. If the line's group is moving, the part stays on
+  it. A line that is itself being drawn is followed as drawn in full.
+
+**`pointAt`** turns the part to face another part's centre, or a point, given as `[x, y]` in
+the drawing's units:
+
+```js
+arrow.Animate({ start: atMiddle(1), end: atMiddle(2), pointAt: drawing.Part("square") });
+arrow.Animate({ start: atMiddle(3), end: atMiddle(4), pointAt: { target: [60, 20], offset: 90 } });
+```
+
+- Over its range, the part turns from where it was facing to face the target, the shorter way
+  round. **After the range it keeps facing the target,** even as the target moves, until a later
+  animation that sets its turn takes over.
+- The front is the part's right-hand side as drawn. `offset` turns it as well, as `orient` does.
+- The target must be one part of the same drawing, and not the part itself, a group holding it,
+  or a part inside it. Anything else is an error.
+
+##### How animations stack
+
+Each `Animate()` call on a part adds to what earlier calls did, so a part can be moved in
+several steps, in the order the script gives them:
+
+- `x`, `y`, `rotation` and `scale` **add to** the part's place, turn and size. Two moves of 10
+  make a move of 20.
+- `follow`, `pointAt`, `opacity` and `draw` **set** the part's place, turn, opacity or drawn
+  fraction outright, once their range has started. The latest one to have started wins, and
+  moves made with `x` and `y` before it stop counting, so a part that follows a line stays on
+  it. Moves made after it add to it. `follow` with `orient` sets the turn too.
+- `opacity` and `draw` start from their first animation's first value at load, so a part to be
+  faded in or drawn is hidden until then.
+- Scrolling back undoes each step in turn, exactly, whichever way the reader scrolls or jumps.
+- Two animations that set the same thing may overlap: the later one wins once it has started.
+
+A graph drawn in steps, with an arrow that points out each part in turn:
+
+```js
+const graph = section.Element({ type: "image", index: 0 });
+const curve = graph.Part("curve"), arrow = graph.Part("arrow");
+
+curve.Animate({ start: atMiddle(0), end: atMiddle(1), draw: [0, 1] });                  // draw the curve
+graph.Part("labels").Animate({ start: atMiddle(1), duration: "0.6s", opacity: [0, 1] }); // fade the labels in
+
+// The arrow rides the curve to the first point of interest, then on to the next.
+arrow.Animate({ start: atMiddle(1), end: atMiddle(2), follow: { path: curve, along: [0, 0.4], orient: true, startOnPath: true } });
+arrow.Animate({ start: atMiddle(2), end: atMiddle(3), follow: { path: curve, along: [0.4, 0.7], orient: true } });
+// Then it turns to point at the peak, and nudges towards it.
+arrow.Animate({ start: atMiddle(3), duration: "0.8s", pointAt: graph.Part("peak") });
+arrow.Animate({ start: atMiddle(3), end: atMiddle(4), x: [0, 3], y: [0, -3] });
+```
+
+Not supported for now: following a line that is moving along its own path, eases on
+animations that follow scrolling, groups that are skewed or stretched more one way than the
+other (turns inside them come out wrong), and reduced motion.
+
+[`content/the-story-so-far/`](content/the-story-so-far/) draws a rectangle, sends an arrow round
+it pointing at a square, and turns the square.
 
 ### States
 

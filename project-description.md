@@ -207,7 +207,11 @@ The actions are `Log()`, which writes progress through a trigger's range to the 
 down; and `Animate()`, which moves properties of an element in step with scrolling through a
 range, from a first value to a second. The page's stylesheet sets the look, such as a section's
 background, and the script only moves it. `Animate()` accepts only properties on its own list,
-starting with background position, so GSAP's names never become part of a lesson. `Class()`
+starting with background position, so GSAP's names never become part of a lesson. It also
+draws, moves, turns, scales and fades the parts of SVG drawings, makes a part follow another
+part's line or point at another part, and can play over time once the reader scrolls past a
+start, rather than following the scrolling. Animations of a part stack: each call adds a step,
+so a diagram can be built up in sequence without a keyframe system. `Class()`
 gives an element a named state while the reader is in a range, such as highlighting a table
 row as the paragraph about it passes the middle of the screen. As with `Animate()`, the script
 says when, and the page's stylesheet says what the state looks like.

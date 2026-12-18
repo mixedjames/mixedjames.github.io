@@ -1,7 +1,8 @@
 # Spec: animating parts of SVG drawings
 
-Status: ready to plan (December 2026). The user has settled the decisions marked **Decided**
-below. Written for an agent picking this up without the conversation that produced it. Read
+Status: built (December 2026). See `CLAUDE.md` (the Animating drawings design decision) for
+what was built, including choices made along the way, and the README for authors. The user had
+settled the decisions marked **Decided** below. Written for an agent picking this up without the conversation that produced it. Read
 `CLAUDE.md` first: its rules on working style (plan in numbered steps, one step at a time, wait
 for the go-ahead; never commit or push), the scrollytelling design decisions and the testing
 checklist all apply. Read `svg-inlining-and-parts.md` in this folder: it inlined SVG images and

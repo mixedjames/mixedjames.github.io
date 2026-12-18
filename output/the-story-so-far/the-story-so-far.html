@@ -166,7 +166,7 @@ main [data-page-state~=highlight] {
 </section>
 <section id="animated-images" class="level2 animated-images-section-marker" data-word-style="Animated Images Section Marker">
 <h2 class="animated-images-section-marker" data-word-style="Animated Images Section Marker">Animated images!</h2>
-<p><svg width="500" height="500" viewBox="0 0 132.292 132.292" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="svg1-svg1" overflow="hidden" data-svg-part="svg1" class="svg-image image-alone" role="img"><defs id="svg1-defs1" data-svg-part="defs1"><marker markerWidth="1" markerHeight="1" markerUnits="strokeWidth" orient="auto-start-reverse" viewBox="0 0 1 1" id="svg1-marker2" overflow="visible" data-svg-part="marker2"><path d="M0 0 5-5-12.5 0 5 5Z" id="svg1-path2" stroke="none" fill="#FFFFFF" fill-rule="evenodd" transform="scale(-0.5 -0.5)" data-svg-part="path2"/></marker></defs><g id="svg1-layer1" data-svg-part="layer1"><path d="M18.4173 13.3781 65.2497 13.3781M71.0706 13.3781 112.082 13.3781C115.014 13.3781 117.374 15.7382 117.374 18.6698L117.374 113.344C117.374 116.276 115.014 118.636 112.082 118.636L18.4173 118.636C15.4858 118.636 13.1257 116.276 13.1257 113.344L13.1257 18.6698C13.1257 15.7382 15.4858 13.3781 18.4173 13.3781" id="svg1-followMe1" stroke="#FFFFFF" stroke-width="0.529167" fill="none" data-svg-part="followMe1"/><path d="M8.32975 6.56283 12.8733 6.56283" id="svg1-arrow1" stroke="#FFFFFF" stroke-width="0.529167" fill="none" marker-end="url(#svg1-marker2)" data-svg-part="arrow1"/><rect x="31.8045" y="31.0473" width="66.8904" height="71.1815" id="svg1-animateMe1" stroke="#FFFFFF" stroke-width="0.529167" fill="#225500" data-svg-part="animateMe1"/></g></svg></p>
+<p><svg width="500" height="500" viewBox="0 0 132.292 132.292" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="svg1-svg1" overflow="hidden" data-svg-part="svg1" class="svg-image image-alone" role="img"><defs id="svg1-defs1" data-svg-part="defs1"><marker markerWidth="1" markerHeight="1" markerUnits="strokeWidth" orient="auto-start-reverse" viewBox="0 0 1 1" id="svg1-marker2" overflow="visible" data-svg-part="marker2"><path d="M0 0 5-5-12.5 0 5 5Z" id="svg1-path2" stroke="none" fill="#FFFFFF" fill-rule="evenodd" transform="scale(-0.5 -0.5)" data-svg-part="path2"/></marker></defs><g id="svg1-layer1" data-svg-part="layer1"><path d="M71.0706 13.3781 112.082 13.3781C115.014 13.3781 117.374 15.7382 117.374 18.6698L117.374 113.344C117.374 116.276 115.014 118.636 112.082 118.636L18.4173 118.636C15.4858 118.636 13.1257 116.276 13.1257 113.344L13.1257 18.6698C13.1257 15.7382 15.4858 13.3781 18.4173 13.3781L65.2497 13.3781" id="svg1-followMe1" stroke="#FFFFFF" stroke-width="0.529167" fill="none" data-svg-part="followMe1"/><path d="M8.32975 6.56283 12.8733 6.56283" id="svg1-arrow1" stroke="#FFFFFF" stroke-width="0.529167" fill="none" marker-end="url(#svg1-marker2)" data-svg-part="arrow1"/><rect x="31.8045" y="31.0473" width="66.8904" height="71.1815" id="svg1-animateMe1" stroke="#FFFFFF" stroke-width="0.529167" fill="#225500" data-svg-part="animateMe1"/></g></svg></p>
 <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Morbi hendrerit, urna vel imperdiet volutpat, ex tortor fringilla tortor, ac auctor sem magna congue elit. Nam fringilla mollis quam sed feugiat. Class aptent taciti sociosqu ad litora torquent per conubia nostra, per inceptos himenaeos. Vestibulum vel consectetur enim. In vitae felis odio. Duis quis quam nec mauris ultrices faucibus in et erat. Maecenas auctor, enim vel eleifend aliquam, risus massa convallis lacus, sed imperdiet ipsum nunc sit amet ipsum. Donec ac est nisi. Suspendisse quis placerat sem.</p>
 <p>Mauris elementum velit at blandit convallis. Mauris a fermentum justo. Nullam et consectetur justo. Pellentesque ullamcorper eget risus sed blandit. Sed fringilla auctor est, at rhoncus enim. Fusce at posuere felis. Nulla in libero elementum, fringilla neque in, egestas enim. Nulla consectetur ac sem tempus congue.</p>
 <p>Duis in elit non ligula tristique tincidunt. Duis sed sagittis neque, ut euismod erat. Nam consequat vehicula libero non interdum. Nulla id libero ligula. Integer facilisis feugiat nunc in imperdiet. Fusce ut sem porttitor, lacinia metus nec, lacinia augue. Sed tempor ex commodo imperdiet elementum. Proin quis accumsan velit, non pretium nisl.</p>
@@ -226,6 +226,40 @@ drawing.Pin({
   start: "ebottom vbottom",
   drop: { after: imageSection.Element({ type: "paragraph", index: -1 }) },
 });
+
+// While the drawing is held, its parts move as the section's text scrolls past. After the
+// first, each step starts when the top of one of the section's paragraphs reaches the middle
+// of the screen. Paragraphs count from 0: 0 is "Lorem ipsum…", 1 "Mauris elementum…", 2 "Duis
+// in elit…".
+const imageParagraphAtMiddle = (index) => ({
+  anchor: imageSection.Element({ type: "paragraph", index }),
+  edges: "etop vcenter",
+});
+const guide = drawing.Part("followMe1");
+const arrow = drawing.Part("arrow1");
+const square = drawing.Part("animateMe1");
+
+// The rounded rectangle is drawn from when the drawing is first held, with the same edges as
+// the pin's start, until paragraph 1 reaches the middle. On wider screens, paragraph 0 reaches
+// the middle before the drawing is held.
+guide.Animate({
+  start: { anchor: drawing, edges: "ebottom vbottom" },
+  end: imageParagraphAtMiddle(1),
+  draw: [0, 1],
+});
+
+// As paragraph 1 scrolls past, the arrow travels round the rectangle, pointing at the square as
+// it goes. It sits on the rectangle's start from load, so it doesn't jump when it sets off.
+arrow.Animate({
+  start: imageParagraphAtMiddle(1),
+  end: imageParagraphAtMiddle(2),
+  follow: { path: guide, startOnPath: true },
+  pointAt: square,
+});
+
+// When paragraph 2 reaches the middle of the screen, the square makes a full turn, over time.
+// The arrow keeps pointing at it.
+square.Animate({ start: imageParagraphAtMiddle(2), duration: "1.5s", rotation: [0, 360] });
 </script>
 </body>
 </html>

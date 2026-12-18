@@ -49,14 +49,14 @@ watcher. Repeat builds must give byte-identical output.
 | `content/index.json`, `content/home.docx` | The home page. `home.docx` is a placeholder until the user writes it |
 | `build/site/` | Shared files: `site.css`, `search.js` and self-hosted `fonts/` |
 | `build/site/search.js` | Home page search: fetches `search.json` on first keystroke, toggles `main.searching`, fills results from the `#search-result` template, keeps the query in `?q=` |
-| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. Unstyled parts are reached from styled ones: `SectionAfter()`, `SectionBefore()`, `Page.FirstSection()`, `Page.LastSection()`, and `Element({ type, index })` for tables, images, lists, paragraphs and table rows (`TYPES`). `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. `Animate()` moves properties from a fixed list (`PROPERTIES`) through a range. `Class()` gives members a named state in `data-page-state` while a range is active. `Part(name)` finds parts of inlined SVG images by author ID (`data-svg-part`). An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included |
+| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. Unstyled parts are reached from styled ones: `SectionAfter()`, `SectionBefore()`, `Page.FirstSection()`, `Page.LastSection()`, and `Element({ type, index })` for tables, images, lists, paragraphs and table rows (`TYPES`). `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. `Animate()` moves properties from fixed lists (`PROPERTIES` for backgrounds, `DRAWING_PROPERTIES` for parts) through a range, or plays them over time (`playOverTime()`); each call on a part adds layers to its `PartMotion`. `Class()` gives members a named state in `data-page-state` while a range is active. `Part(name)` finds parts of inlined SVG images by author ID (`data-svg-part`). An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included |
 | `build/site/vendor/fuse-7.5.0/` | Fuse.js 7.5.0 (`fuse.min.mjs`, Apache 2.0 `LICENSE`), from the npm package. To upgrade, add a new versioned folder and change the import in `search.js` |
 | `build/site/vendor/gsap-3.15.1/` | GSAP 3.15.1 with ScrollTrigger: the five ES modules ScrollTrigger needs, copied unchanged from the npm package, plus `LICENSE.md` (GSAP's no-charge licence, terms at gsap.com). Imported only by `scroll.js`; never exposed to lesson scripts, because any public GSAP call becomes a compatibility burden. Use the ES modules, not `dist/`, whose builds put `gsap` and about 30 more names on `window`. To upgrade, add a new versioned folder and change the imports in `scroll.js` |
 | `content/test/` | Feature test page: formatting, styles, tables, images, notes |
 | `content/non-inferiority-trials/` | A real lesson |
 | `content/pin-demo/` | Temporary demo of `Pin()` with a drop zone, for checking on a phone. `?middle` holds the pin in the middle of the screen instead of at the bottom, to show the open issue with middle pins |
 | `content/animate-demo/` | Temporary demo of `Animate()` moving section backgrounds, for checking on a phone. Six scenes, each with its own Word heading style based on Heading 1 (`Gotcha Heading`, `Gentle Heading`, `Stronger Heading`, `Pan Heading`, `Texture Heading`, `Panel Heading`), styled with the Sass `section()` mixin and moved by `Animate()`: `cover` (the gotcha), the `auto 120%` and `auto 140%` recipes, a `cover` pan, a `px` texture and a column-width panel. A `Pinned Note` paragraph is held at the bottom of the screen and dropped after the Gentle scene. The style names were added to the docx's XML directly |
-| `content/the-story-so-far/` | An experiment: a plain lesson the user extends one feature at a time, to find where the features fall short. Its source is `content.docx`. A full-screen section (`Full Screen Section Marker`, styled in `the-story-so-far.scss`, with a debug outline for now). Its background is `parallax-markers.svg`, a test picture whose start, 50% and end markers show by eye whether the parallax (`auto 120%`, `backgroundY` from `100%` to `0%`) starts and ends on the section's edges, with the text on a full-screen-width `text-band`, then a plain Heading 1 section whose Table Grid table its script pins at the bottom of the screen and drops after the section, found with `SectionAfter()` and `Element({ type: "table", index: 0 })`. Its rows 1 and 2 are highlighted in turn with `Class("highlight", …)`, from when the top of the section's paragraph 1, then 2, reaches the middle of the screen, until the next one does or the section's bottom does (`state("highlight")` in the `.scss`). Then an `Animated Images Section Marker` section ("Animated images!"): an SVG drawing (`followMe1`, `arrow1` with an arrowhead marker, `animateMe1`; the author's Inkscape original is `drawing.svg`, not an asset), inlined by the build, which the script pins at the bottom of the screen and drops after the section's last paragraph. Spec 2 will animate its parts. Then a final section in `End of Content Section Marker` ("The end"), full-screen and centred, so the pins have somewhere to land |
+| `content/the-story-so-far/` | An experiment: a plain lesson the user extends one feature at a time, to find where the features fall short. Its source is `content.docx`. A full-screen section (`Full Screen Section Marker`, styled in `the-story-so-far.scss`, with a debug outline for now). Its background is `parallax-markers.svg`, a test picture whose start, 50% and end markers show by eye whether the parallax (`auto 120%`, `backgroundY` from `100%` to `0%`) starts and ends on the section's edges, with the text on a full-screen-width `text-band`, then a plain Heading 1 section whose Table Grid table its script pins at the bottom of the screen and drops after the section, found with `SectionAfter()` and `Element({ type: "table", index: 0 })`. Its rows 1 and 2 are highlighted in turn with `Class("highlight", …)`, from when the top of the section's paragraph 1, then 2, reaches the middle of the screen, until the next one does or the section's bottom does (`state("highlight")` in the `.scss`). Then an `Animated Images Section Marker` section ("Animated images!"): an SVG drawing (`followMe1`, `arrow1` with an arrowhead marker, `animateMe1`; the author's Inkscape original is `drawing.svg`, not an asset), inlined by the build, which the script pins at the bottom of the screen and drops after the section's last paragraph. While it is held, `followMe1` is drawn from the pin's start until paragraph 1's top reaches the middle of the screen; `arrow1` then follows it (`startOnPath`) while pointing at `animateMe1`, until paragraph 2's top does; then `animateMe1` makes a full turn over 1.5s. Then a final section in `End of Content Section Marker` ("The end"), full-screen and centred, so the pins have somewhere to land |
 | `output/` | Generated and committed. Never edit by hand |
 
 - The `master` branch holds the old 2019 Jekyll site. Never delete it.
@@ -227,13 +227,15 @@ These are agreed with the user:
       background (such as `@include section("Kidney Scene") { background: url(kidney.jpg)
       … }`); the script only moves it through a range. No runtime-added layers.
     - **Shape:** `Page.Section("Kidney Scene").Animate({ start, end, backgroundY: ["0%",
-      "100%"] })`. Range keys (`start`, `end`, `trigger`, and later `ease`) are reserved and no
+      "100%"] })`. Range keys (`start`, `end`, `trigger`, `duration`, `ease`) are reserved and no
       property may use them. Flat object versus a separate trigger argument is provisional:
       decide after real use.
     - **Values are explicit `[from, to]` pairs**, never "from whatever the CSS says". `%` and
       `px` are both allowed, as in CSS.
-    - **Scrubbed and linear:** values follow scroll progress. `ease` and time-based "play when
-      entered" animations are passive provision only.
+    - **Scrubbed and linear,** or **time-driven** (December 2026): with `end`, values follow
+      scroll progress evenly, and `ease` is an error. With `duration`, the animation plays over
+      time once its start is crossed (see Animating drawings). Both work for backgrounds and
+      parts alike: every animation is one or the other, except pinning.
     - **Property names are ours** (`backgroundX`, `backgroundY`), mapped privately to GSAP.
       Only names on a fixed list are accepted; anything else is a `console.error`, is ignored,
       and the rest runs. GSAP is an implementation detail, not a contract: never pass page
@@ -264,9 +266,75 @@ These are agreed with the user:
       by design. A note for readers who set `prefers-reduced-motion` was prototyped in
       `animate-demo` (`?note=a|b|c`) and judged not worth adding yet.
     - **Later, out of scope:** several background layers; a 3D "crawl" (perspective) effect.
-      Animating parts inside an SVG is spec 2, after `specs/svg-inlining-and-parts.md` (see
-      the SVG images decision): drawing a stroke, following a path, turning, pointing at
-      another part, stacked layers and time-driven playback.
+      Animating parts of SVG drawings is built: see Animating drawings.
+- **Animating drawings (agreed and built December 2026, spec in `specs/svg-animation.md`):**
+  - **Properties for parts only** (`DRAWING_PROPERTIES`): `draw`, `opacity`, `x`, `y`,
+    `rotation`, `scale`, `follow`, `pointAt`. Background properties are for anything but parts;
+    the wrong kind is a `console.error` for that property, and the rest runs. Values are plain
+    numbers in the drawing's units (its viewBox); strings are an error that says so. `draw`
+    and `opacity` must be from 0 to 1.
+  - **Serial calls, not keyframes.** Each call adds one **layer** per property to the part's
+    `PartMotion`, in call order. The once-per-property rule stays for backgrounds only.
+  - **Relative and absolute:** `x`, `y`, `rotation`, `scale` add to their quantity (scales
+    multiply). `follow`, `pointAt`, `opacity`, `draw` set it: a quantity comes from the most
+    recently made absolute layer that has started, plus the relative layers made after it;
+    relative layers made before it stop counting once it starts. Before any has started:
+    the part as drawn plus every relative layer, except that `opacity` and `draw` take their
+    first layer's `from` at load, and a `follow` with `startOnPath` places (and, with
+    `orient`, turns) the part from load. Overlapping absolute layers: the later call wins once
+    started, the author's choice. "Started" is progress above 0, so scrolling back undoes
+    everything exactly.
+  - **Order of application,** written in the `transform` attribute in front of the author's own
+    transform, never a CSS transform (which would replace the attribute in SVG 2): move, then
+    rotate and scale about the part's centre at its new place, then the author's transform.
+  - **Centre** is the middle of the part's box (`getBBox()`, no stroke or markers), measured
+    once as drawn, through its author's transform. `x`/`y` move in drawing units through the
+    **authors'** transforms of the groups around the part (`fromDrawing`), so animating a group
+    never changes its children's units.
+  - **Live geometry for follow and pointAt:** path points, a target's centre and which way the
+    part faces are measured as they are now, from screen matrices relative to the drawing (the
+    pin cancels out), so a follower stays on a path whose group moves. Rotation inside a
+    rotated, uniformly scaled group is exact; skewed or unevenly scaled groups aren't
+    supported (documented).
+  - **`follow`:** `path` (one part of the same drawing with a length, not itself), `along`
+    (fractions of length, default `[0, 1]`, jumping gaps between subpaths), `orient` (`true` or
+    degrees; forward is +x as drawn), `startOnPath` (first `follow` of a part only, otherwise an
+    error and dropped). A `follow` without `startOnPath` jumps onto its path when it starts,
+    by decision. A path that is being drawn is followed as drawn in full.
+  - **`pointAt`:** a lookup of one part (not itself, not in another drawing, not a group
+    holding it or a part inside it, since each turn would move the target), `[x, y]`, or
+    `{ target, offset }`. Over its range it turns from the rotation the earlier layers give,
+    the shorter way round, then **keeps tracking** until a later absolute rotation layer
+    starts.
+  - **No work when idle:** parts are redrawn in a microtask batch, only when a layer's progress
+    changes, or when something they depend on moved (`moved()`: their target or path, or a
+    group holding either or themselves). Attributes are written only when their text changes.
+    A redraw that throws is a `console.error` and the other parts still draw.
+  - **`draw`** uses an inline `stroke-dasharray` (dash the drawn length, gap longer than the
+    rest; `pathLength` respected) and hides the stroke with `stroke-opacity: 0` at 0, because a
+    dash of no length still shows its caps. A group, or a part with its own dasharray
+    (computed style), is an error. A `marker-end` shows at its place from the start; checked by
+    eye and left alone (documented for authors).
+  - **Time-driven:** `{ start | trigger, duration, ease }`. `duration` is `s` or `ms` as a
+    string, above zero; with `end` it is an error and nothing is animated. Eases are ours,
+    `linear`, `in`, `out`, `in-out` (default), mapped to GSAP's `power2` family (cubic). A
+    trigger's start only is used. One paused GSAP tween of a plain number per member per call
+    drives all its layers (or a background's `fromTo` tween), with `play()` and `reverse()`, so
+    turning round carries on from where it is.
+  - **Hysteresis:** a `watch()` range from the start line moved 10% of the screen lower
+    (`+=10%`, so ScrollTrigger measures it like `v` lines) to the start line: after it, play
+    forward; before it, play back; inside it, nothing.
+  - **Finishing at once:** on the first measurement after load (a page loaded below the line),
+    when the reader is more than a screen past the line as it is crossed, or when what it
+    changes is wholly off screen (for a part, its whole drawing, since a part may sit outside
+    the viewBox on purpose; for a background, the element). The user asked for the off-screen
+    condition after a reverse played off screen at 768×1024.
+  - **Ranges on a held drawing:** anchor on the text scrolling past (the open issue below).
+    The pin's own start (`"ebottom vbottom"` on the drawing) is safe, since it is the pin's
+    start exactly; `the-story-so-far`'s drawing step uses it, because from 768px up its first
+    paragraph reached the middle 30–42px before the drawing was held.
+  - **Out of scope:** following a moving path; eases on scrubbed animations; reduced motion
+    (deferred, as for backgrounds).
 - **Images (agreed and built December 2026):** every image (`img`, `.svg-image`) fits the
   column and is at most half the screen's height (`max-height: 50svh`, `50vh` fallback),
   scaled in proportion (`width: auto` is what lets an inline `<svg>` narrow; without it the
@@ -313,8 +381,8 @@ These are agreed with the user:
     build's warnings") are `console.error`s. **Empty results warn,** listing up to 12 of the
     image's names, unlike other chained lookups, because part names are easy to mistype.
     Labels: `part followMe1 in image #1 in Animated Images Section Marker #1`. `Log()`,
-    `Class()` and triggers anchored on parts work; `Pin()`, `Animate()` and a drop zone next
-    to a part are errors.
+    `Class()`, `Animate()` (see Animating drawings) and triggers anchored on parts work;
+    `Pin()` and a drop zone next to a part are errors.
 - **Page stylesheets (agreed and built December 2026):** a page's `style` may be plain
   CSS or Sass, so stylesheets can name parts of a lesson by Word style name, as scripts do,
   without depending on Pandoc's markup.
@@ -383,11 +451,18 @@ Open issues:
   inside the band. Undecided: leave it; indent the cells of a highlighted row (the text would
   shift as the highlight arrives, not advised); or extend the band about 0.5rem past both
   sides of the column with a box-shadow, so the text stays put.
-- **Ranges on parts of a held drawing** (December 2026, for spec 2): ScrollTrigger measures
+- **Ranges on parts of a held drawing** (December 2026): ScrollTrigger measures
   anchors with pins put back, so a range anchored on a part of a pinned image runs where the
   part would be unheld, not where it is on screen. Seen in `the-story-so-far`: `followMe1`'s
-  "middle of the screen" range ran while it sat below the middle. Spec 2 must choose: anchor
-  on the text scrolling past, or make the runtime allow for the pin.
+  "middle of the screen" range ran while it sat below the middle. Spec 2 chose to anchor on
+  the text scrolling past (documented for authors); making the runtime allow for the pin is
+  still open.
+- **A marker on a path being drawn** shows at the path's end from the start (checked
+  December 2026 by giving `followMe1` the drawing's arrowhead in the browser: it sat by
+  `arrow1`'s head, like a doubled arrow). Documented; not fixed. A simple remedy would hide
+  the marker until `draw` reaches 1.
+- **The lesson's arrow is tiny:** `arrow1` is 4.5 units in a 132-unit drawing, about 12px on
+  a phone. The user's drawing; left alone.
 - **A part's box is its geometry** (`getBoundingClientRect()`), without stroke or markers, so
   a horizontal line (`arrow1`) has no height and a default range on it is a single point.
 - **Linked rather than embedded images** (December 2026, idea, untested): Word rewrites an
@@ -495,6 +570,21 @@ Open issues:
   false` stops GSAP rounding `px` values to whole pixels, which made slow backgrounds step.
   Values are rebuilt from parsed numbers before reaching GSAP. Which properties a node has
   animated is kept in a `WeakMap`, for the once-per-property rule.
+- **SVG's older types:** `getScreenCTM()` returns an `SVGMatrix` and `getPointAtLength()` an
+  `SVGPoint`; neither takes a `DOMMatrix` (`multiply()` and `matrixTransform()` throw "not of
+  type 'SVGMatrix'"). `scroll.js` converts with `DOMMatrix.fromMatrix()` and
+  `DOMPoint.fromPoint()` first.
+- **Path directions are approximate:** Chrome's `getPointAtLength()` limits a curve's
+  direction to about 0.1°, and smaller steps stop helping (at a cubic's start: 0.14° at a step
+  of 0.1, 0.11° at 0.016, 0.22° at 0.001). `pathAt()` uses a step of `min(0.05, length /
+  10000)`, one-sided at the ends.
+- **Time-driven ranges:** `playOverTime()` gives `watch()` a start with `below: "10%"`, written
+  as `"top center+=10%"` without the usual lead pixel. `watch()` passes ScrollTrigger's own
+  object to `enter`/`leave` (for `start`, `end`, `scroll()`) and calls an optional
+  `refreshed()` after each measurement; the first one marks the page as loaded. Its warnings
+  are reworded to "the page ends before its start, so it never plays at this size".
+- **A full turn looks like none:** `rotation: [0, 360]` ends at the drawn angle, so tests read
+  the turn from the `transform` attribute (`rotate(360)`), not the angle on screen.
 - **GSAP's leftover globals:** ScrollTrigger tweens the window's scroll position, which leaves
   `gsapVersions`, `_gsap` (a GSAP cache object, not `gsap`), `_scrollTop` and `_scrollLeft`
   on `window`, on every page with the runtime, before and after `Animate()`. `gsap` and
@@ -537,6 +627,15 @@ Open issues:
   template and filter with the same options as `build.mjs`.
 - For `Page` scripts, collect the console messages and check each member's sequence:
   scrolling down and up in small steps, and jumping from the top to the bottom and back.
+- For animated drawings, compare with values worked out independently (path points from
+  `getPointAtLength()` mapped by `svg.getScreenCTM().inverse() × part.getScreenCTM()`, angles
+  from the same matrix), within a band of ±1.5px of scroll progress, since ScrollTrigger
+  rounds range ends to whole pixels. Watch idle work with a `MutationObserver` on the drawing.
+- For time-driven animations, wait at each step until the state has stayed the same for three
+  frames, track which start lines have played (going up, only past the 10% margin), and skip
+  comparing down and up states inside a margin, where they differ by design. Measure timing
+  frame by frame in the page, recording from before the scroll, or an in-out ease's slow start
+  makes its start look late.
 - Headless Chromium can't show how `100svh` behaves on an iPhone, or how text renders on a real
   screen. Ask the user to check on a device.
 
@@ -601,8 +700,19 @@ Open issues:
      through the real build and the browser (no requests left the page, no `on…`, no scripts),
      clashing IDs, every `Part()` message, states and triggers on parts at all six widths, the
      pin exact at all six widths, byte-identical rebuilds, `npm ci` from a clean copy.
-   - Next: spec 2, animating SVG parts (see the open issues on ranges in held drawings and
-     part boxes).
+   - Done (December 2026, spec in `specs/svg-animation.md`): animating parts of drawings
+     (`draw`, `opacity`, `x`, `y`, `rotation`, `scale`, `follow`, `pointAt`) as stacking
+     layers, and time-driven animations with hysteresis for parts and backgrounds;
+     `the-story-so-far`'s drawing animated. Tested in scratch pages at all six widths
+     (positions within 0.5px and angles within 1° against independent values, in 5px steps both
+     ways with timed animations settled, jumps, composition, a moving target, a turning group,
+     durations, eases, hovering inside the margin, turning round, loading by link, idle
+     writes, every error message) and in the lesson (every step held, exact landing,
+     byte-identical rebuild). Awaiting the user's check on their Android phone.
+   - Next: collect the runtime's errors and warnings into a collection, to show them in an
+     on-page display rather than the console (the user's wish, December 2026). Every message
+     already goes through `console_` in `scroll.js`, the one place to hook in.
+   - Then: experiment with the lesson's drawing now the framework is in place.
    - Later: several background layers and a 3D crawl.
    - Open: middle pins (`"ecenter vcenter"`) work poorly with drop zones, since they hide the
      text beneath them before they start (see the design decision); whether pins with `end`
