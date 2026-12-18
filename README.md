@@ -810,8 +810,9 @@ Not supported for now: following a line that is moving along its own path, eases
 animations that follow scrolling, groups that are skewed or stretched more one way than the
 other (turns inside them come out wrong), and reduced motion.
 
-[`content/the-story-so-far/`](content/the-story-so-far/) draws a rectangle, sends an arrow round
-it pointing at a square, and turns the square.
+[`content/the-story-so-far/`](content/the-story-so-far/) has an arrow draw a rectangle over
+time, as if it were the pen: the line's `draw` and the arrow's `follow` share the same start,
+`duration` and `ease: "linear"`, so the arrow stays on the line's end. Then it turns a square.
 
 ### States
 

@@ -227,10 +227,8 @@ drawing.Pin({
   drop: { after: imageSection.Element({ type: "paragraph", index: -1 }) },
 });
 
-// While the drawing is held, its parts move as the section's text scrolls past. After the
-// first, each step starts when the top of one of the section's paragraphs reaches the middle
-// of the screen. Paragraphs count from 0: 0 is "Lorem ipsum…", 1 "Mauris elementum…", 2 "Duis
-// in elit…".
+// While the drawing is held, its parts move. Paragraphs count from 0: 0 is "Lorem ipsum…",
+// 1 "Mauris elementum…", 2 "Duis in elit…".
 const imageParagraphAtMiddle = (index) => ({
   anchor: imageSection.Element({ type: "paragraph", index }),
   edges: "etop vcenter",
@@ -239,26 +237,15 @@ const guide = drawing.Part("followMe1");
 const arrow = drawing.Part("arrow1");
 const square = drawing.Part("animateMe1");
 
-// The rounded rectangle is drawn from when the drawing is first held, with the same edges as
-// the pin's start, until paragraph 1 reaches the middle. On wider screens, paragraph 0 reaches
-// the middle before the drawing is held.
-guide.Animate({
-  start: { anchor: drawing, edges: "ebottom vbottom" },
-  end: imageParagraphAtMiddle(1),
-  draw: [0, 1],
-});
-
-// As paragraph 1 scrolls past, the arrow travels round the rectangle, pointing at the square as
-// it goes. It sits on the rectangle's start from load, so it doesn't jump when it sets off.
-arrow.Animate({
-  start: imageParagraphAtMiddle(1),
-  end: imageParagraphAtMiddle(2),
-  follow: { path: guide, startOnPath: true },
-  pointAt: square,
-});
+// When the drawing is first held (the same edges as the pin's start), the arrow draws the
+// rounded rectangle: over 2s, the line is traced while the arrow rides its end, facing the way
+// it goes. Both are given the same start, duration and even speed, so they keep in step. The
+// arrow sits on the rectangle's start from load, so it doesn't jump when it sets off.
+const pen = { start: { anchor: drawing, edges: "ebottom vbottom" }, duration: "2s", ease: "linear" };
+guide.Animate({ ...pen, draw: [0, 1] });
+arrow.Animate({ ...pen, follow: { path: guide, startOnPath: true, orient: true } });
 
 // When paragraph 2 reaches the middle of the screen, the square makes a full turn, over time.
-// The arrow keeps pointing at it.
 square.Animate({ start: imageParagraphAtMiddle(2), duration: "1.5s", rotation: [0, 360] });
 </script>
 </body>
