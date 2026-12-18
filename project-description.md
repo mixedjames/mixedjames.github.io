@@ -137,7 +137,8 @@ scripts, find parts of a lesson by Word style name rather than by Pandoc's marku
 `section("Kidney Scene")` and `element("Key Point")`. They match on the exact style name that
 the build's filter records in the HTML, so if Pandoc's output changes, only the filter and the
 mixins change, not the lessons. Layout mixins give common layouts a name: `full-screen`, and
-`centred-vertically`, `centred-horizontally` and `centred`.
+`centred-vertically`, `centred-horizontally` and `centred`. `state("highlight")` styles
+whatever a page script has put in that state (see `Class()` below).
 
 A Sass error stops the build before anything is written, as a mistake in `index.json` does.
 
@@ -155,8 +156,9 @@ style. The build records each element's exact style name in the HTML for the run
 So that not every part needs a style, parts can also be reached from named ones, by kinds and
 positions an author sees in Word: the section before or after another
 (`SectionAfter()`, `SectionBefore()`), the first or last Heading 1 section
-(`Page.FirstSection()`, `Page.LastSection()`), and tables, images or lists by position
-(`Element({ type: "table", index: 0 })`). Some sections will always need naming.
+(`Page.FirstSection()`, `Page.LastSection()`), and tables, images, lists, paragraphs or table
+rows by position (`Element({ type: "table", index: 0 })`). Rows count as in Word, so a table's
+header row is index 0. Some sections will always need naming.
 
 Lookups return collections, which may be empty but are never null, and actions on a collection
 apply to each member.
@@ -178,7 +180,10 @@ The actions are `Log()`, which writes progress through a trigger's range to the 
 down; and `Animate()`, which moves properties of an element in step with scrolling through a
 range, from a first value to a second. The page's stylesheet sets the look, such as a section's
 background, and the script only moves it. `Animate()` accepts only properties on its own list,
-starting with background position, so GSAP's names never become part of a lesson.
+starting with background position, so GSAP's names never become part of a lesson. `Class()`
+gives an element a named state while the reader is in a range, such as highlighting a table
+row as the paragraph about it passes the middle of the screen. As with `Animate()`, the script
+says when, and the page's stylesheet says what the state looks like.
 
 Top-level sections span the full width of the screen, with their content in the text column,
 so a section's background fills the screen.

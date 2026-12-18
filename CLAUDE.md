@@ -39,7 +39,7 @@ watcher. Repeat builds must give byte-identical output.
 |---|---|
 | `build/build.mjs` | Finds each `content/**/index.json`, reads each page's `style` (compiling `.scss` with Sass, loaded only when needed, with `build/sass/` on the load path, while checking, so Sass errors stop the build before anything is written), runs Pandoc per page, copies each page's `assets` beside it, copies `build/site/` to `output/site/`, passes the `siteroot` variable (such as `../`) to the template |
 | `build/word.lua` | Pandoc filter, in passes: `Styles` (Word styles become classes, plus the exact style name in `data-word-style` for page scripts and the Sass mixins), `Notes` (counts notes and warns; they stay Pandoc's plain end-of-page notes), `Blocks` (caption numbers, scroll wrappers), `TitlePage` (moves the intro into the `titlepage` metadata field) |
-| `build/sass/_page.scss` | Sass mixins for page stylesheets (`@use "page" as *;`): `section()` and `element()` by Word style name, `full-screen`, `centred-vertically`, `centred-horizontally`, `centred`. The only place page stylesheets' knowledge of Pandoc's markup lives. Build-time only |
+| `build/sass/_page.scss` | Sass mixins for page stylesheets (`@use "page" as *;`): `section()` and `element()` by Word style name, `state()` for `Class()` states, `full-screen`, `centred-vertically`, `centred-horizontally`, `centred`. The only place page stylesheets' knowledge of Pandoc's markup lives. Build-time only |
 | `build/docx.lua` | Helpers shared by both Lua files for reading parts of the docx that Pandoc doesn't pass on (Tags, style names) |
 | `build/summary.lua` | Pandoc custom writer, run once more per page: title and subtitle as HTML and plain text, plus keywords from the docx Tags property via `pandoc.zip` |
 | `build/template.html` | Page structure, including the title page and scroll cue |
@@ -48,14 +48,14 @@ watcher. Repeat builds must give byte-identical output.
 | `content/index.json`, `content/home.docx` | The home page. `home.docx` is a placeholder until the user writes it |
 | `build/site/` | Shared files: `site.css`, `search.js` and self-hosted `fonts/` |
 | `build/site/search.js` | Home page search: fetches `search.json` on first keystroke, toggles `main.searching`, fills results from the `#search-result` template, keeps the query in `?q=` |
-| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. Unstyled parts are reached from styled ones: `SectionAfter()`, `SectionBefore()`, `Page.FirstSection()`, `Page.LastSection()`, and `Element({ type, index })` for tables, images and lists (`TYPES`). `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. `Animate()` moves properties from a fixed list (`PROPERTIES`) through a range. An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included |
+| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. Unstyled parts are reached from styled ones: `SectionAfter()`, `SectionBefore()`, `Page.FirstSection()`, `Page.LastSection()`, and `Element({ type, index })` for tables, images, lists, paragraphs and table rows (`TYPES`). `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. `Animate()` moves properties from a fixed list (`PROPERTIES`) through a range. `Class()` gives members a named state in `data-page-state` while a range is active. An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included |
 | `build/site/vendor/fuse-7.5.0/` | Fuse.js 7.5.0 (`fuse.min.mjs`, Apache 2.0 `LICENSE`), from the npm package. To upgrade, add a new versioned folder and change the import in `search.js` |
 | `build/site/vendor/gsap-3.15.1/` | GSAP 3.15.1 with ScrollTrigger: the five ES modules ScrollTrigger needs, copied unchanged from the npm package, plus `LICENSE.md` (GSAP's no-charge licence, terms at gsap.com). Imported only by `scroll.js`; never exposed to lesson scripts, because any public GSAP call becomes a compatibility burden. Use the ES modules, not `dist/`, whose builds put `gsap` and about 30 more names on `window`. To upgrade, add a new versioned folder and change the imports in `scroll.js` |
 | `content/test/` | Feature test page: formatting, styles, tables, images, notes |
 | `content/non-inferiority-trials/` | A real lesson |
 | `content/pin-demo/` | Temporary demo of `Pin()` with a drop zone, for checking on a phone. `?middle` holds the pin in the middle of the screen instead of at the bottom, to show the open issue with middle pins |
 | `content/animate-demo/` | Temporary demo of `Animate()` moving section backgrounds, for checking on a phone. Six scenes, each with its own Word heading style based on Heading 1 (`Gotcha Heading`, `Gentle Heading`, `Stronger Heading`, `Pan Heading`, `Texture Heading`, `Panel Heading`), styled with the Sass `section()` mixin and moved by `Animate()`: `cover` (the gotcha), the `auto 120%` and `auto 140%` recipes, a `cover` pan, a `px` texture and a column-width panel. A `Pinned Note` paragraph is held at the bottom of the screen and dropped after the Gentle scene. The style names were added to the docx's XML directly |
-| `content/the-story-so-far/` | An experiment: a plain lesson the user extends one feature at a time, to find where the features fall short. Its source is `content.docx`. A full-screen section (`Full Screen Section Marker`, styled in `the-story-so-far.scss`, with a debug background and outline for now), then a plain Heading 1 section whose Table Grid table its script pins at the bottom of the screen and drops after the section, found with `SectionAfter()` and `Element({ type: "table", index: 0 })`, then a final plain section, "The end", so the pin has somewhere to land |
+| `content/the-story-so-far/` | An experiment: a plain lesson the user extends one feature at a time, to find where the features fall short. Its source is `content.docx`. A full-screen section (`Full Screen Section Marker`, styled in `the-story-so-far.scss`, with a debug background and outline for now), then a plain Heading 1 section whose Table Grid table its script pins at the bottom of the screen and drops after the section, found with `SectionAfter()` and `Element({ type: "table", index: 0 })`. Its rows 1 and 2 are highlighted in turn with `Class("highlight", …)`, from when the top of the section's paragraph 1, then 2, reaches the middle of the screen, until the next one does or the section's bottom does (`state("highlight")` in the `.scss`). Then a final plain section, "The end", so the pin has somewhere to land |
 | `output/` | Generated and committed. Never edit by hand |
 
 - The `master` branch holds the old 2019 Jekyll site. Never delete it.
@@ -129,20 +129,33 @@ These are agreed with the user:
       that aren't sections are a `console.error` and give nothing. Not on `Page`.
     - `Page.FirstSection()` and `Page.LastSection()`: the first and last Heading 1 sections.
       Not on collections until a lesson needs them.
-    - `Element({ type, index })`, on `Page` and collections: `type` is `table`, `image` or
-      `list`, which name what an author sees in Word, not markup. `index` counts from 0, as the
+    - `Element({ type, index })`, on `Page` and collections: `type` is `table`, `image`,
+      `list`, `paragraph` or `row`, which name what an author sees in Word, not markup. `index` counts from 0, as the
       user wrote it, within each member separately; negative counts from the end. Without
       `index`, every one. Past the end gives nothing, quietly. From `Page`, it counts over the
       whole lesson, title page included, and warns with the page's count when empty. Bad input
       (unknown key or type, missing type, non-integer index) is a `console.error` and gives
       nothing. `{ name, type }` together is out of scope.
+    - **Paragraphs and rows (agreed and built December 2026, spec in
+      `specs/table-row-highlighting.md`):**
+      - A `paragraph` is body text, styled or not: not in the title page, a list item, a
+        table (captions included) or a figure, and not a paragraph that is only an image (an
+        `image`) or only a display equation (Claude's call, accepted). Its node is the
+        outermost block holding only it (`outerBlock()`), so a styled paragraph is its
+        `<div>`, keeps its style label and counts once. Pandoc gives every styled paragraph its
+        own `<div>`, even adjacent ones in one style.
+      - A `row` is a `<tr>` of a top-level table, **counted as in Word: the header row is
+        index 0**. Rows of a nested table aren't found. From a section, rows count across all
+        its tables; chain through the table for each table's own. Rows can't be pinned.
+      - Columns and cells are out of scope until a lesson needs them.
     - These take no arguments yet (a warning, ignored). Skipping several sections
       (`SectionAfter(2)`) is deferred until a lesson needs it.
     - **Labels:** unstyled members say how they were reached: `section after Kidney Scene #1`,
-      `first section`, `last section`, `table #2 in Kidney Scene #1`, or `table #2` from
-      `Page`. Positions in labels count from 1, like `Key Point #2`, so index 0 reads `#1`.
+      `first section`, `last section`, `table #2 in Kidney Scene #1`, `row #2 in table #1 in
+      first section`, or `table #2` from `Page`. Positions in labels count from 1, like `Key Point #2`, so index 0 reads `#1`.
       Anything with a style keeps its style label however it was found.
-  - **Methods are capitalised** (`Element`, `Section`, `Log`, `Pin`), as the user sketched them.
+  - **Methods are capitalised** (`Element`, `Section`, `Log`, `Pin`, `Class`), as the user
+    sketched them.
   - **Triggers:** scrolling behaviour hangs on a trigger, a range with a start and an end, each
     anchored on its own element: `Page.Trigger({ start: { anchor, edges }, end: { anchor,
     edges } })`. The name is `Trigger`, not `ScrollTrigger`, which is GSAP's.
@@ -188,6 +201,25 @@ These are agreed with the user:
       `end` should also close up their place is undecided.
   - Never put `overflow: hidden` on an ancestor of content, because it breaks sticky and
     pinning.
+  - **States (agreed and built December 2026, spec in `specs/table-row-highlighting.md`):**
+    `Class(name, trigger | { start, end })` says which state goes on which member over which
+    range; the page's stylesheet says what it looks like.
+    - **Range semantics:** the member has the state while its range is active, and not before
+      or after, following scrolling both ways and jumps, through `watch()`. Not separate "add"
+      and "remove" actions, which go wrong on scrolling back. A `Page.Trigger()` may be
+      shared by every member (unlike `Pin()`).
+    - **An attribute, not a class:** names go in `data-page-state`, space-separated, removed
+      when empty, so they can't clash with the site's or Pandoc's classes. The user cares only
+      that stylesheets can style a state tersely. The method keeps the name `Class`.
+    - **Names** are one CSS identifier (`/^-?[A-Za-z_][A-Za-z0-9_-]*$/`), or a
+      `console.error` and nothing changes.
+    - **Overlap counts:** ranges with the same name on one node are counted, and the name
+      comes off when none is active.
+    - **Sass `state(name)`:** `main [data-page-state~=name]` at the top level, which beats the
+      site's table and pin rules (`th`, `td` have no background; a pin's paper is on its
+      wrapper; measured from screenshot pixels, held and in place). Nested in `section()` or
+      `element()`, it is that element in the state (`&[…]`, like `&:hover`), so it outranks
+      the rule it is in. Plain CSS writes `main [data-page-state~="name"]`.
   - **Animation (agreed and built December 2026):** one general verb, `Animate`, for every
     animated property. Backgrounds are its first use, then transforms, colour and so on.
     - **CSS owns the look, the script owns the motion.** The page stylesheet sets the
@@ -395,6 +427,11 @@ Open issues:
   keeps the table's label. Pinning the `<table>` itself changed its width at load, stopped it
   scrolling sideways, and let the wrapper's overflow clip it out of sight whenever it wasn't
   held (measured December 2026). The Sass `element()` mixin still styles the `<table>`.
+- **Ranges that meet:** when one range ends exactly where the next begins (as with
+  `the-story-so-far`'s rows), there is one whole-pixel scroll position where neither is
+  active, because ScrollTrigger works in whole pixels and an anchor's fractional top falls
+  between them. Never one where both are. Tests comparing states with anchor positions should
+  skip positions within 1px of an anchor.
 - **Positioned elements in scroll wrappers:** an absolutely positioned element inside an
   `overflow-x: auto` wrapper escapes it unless the wrapper is positioned.
 - **Word temporary files:** `~$*` and `~WRL*.tmp` are git-ignored and must never trigger builds.
@@ -447,7 +484,16 @@ Open issues:
      style name fix in `word.lua`. Tested in scratch pages and in `the-story-so-far`, whose
      table pin is held and lands exactly at all six widths. The user checked it on their
      Android phone and it looks good (December 2026).
-   - Sections and character styles can't be pinned: a pinned section breaks the `main > section`
+   - Done (December 2026, spec in `specs/table-row-highlighting.md`): `Class()` with
+     `data-page-state` and the Sass `state()` mixin; `paragraph` and `row` types; rows refused
+     by `Pin()`; `the-story-so-far`'s row highlights. Tested in scratch pages (every error, index
+     0, last, past the end and -1, exclusions, overlapping ranges, a shared trigger, rows in a
+     held table) and in the lesson at all six widths (5px steps both ways and jumps: no wrong
+     states, never both rows, exact landing, no sideways scroll; byte-identical rebuild). The
+     user checked it on their Android phone and it looks good. At 768×1024 and 1440×900 the
+     page can't scroll far enough for row 2's range to end, so it stays on at the bottom (see
+     the end-of-page item below). The band's inset is an open issue.
+   - Sections, character styles and table rows can't be pinned: a pinned section breaks the `main > section`
      column CSS through GSAP's `pin-spacer`.
    - `Animate()` with `backgroundX` and `backgroundY` (see the design decision). Done:
      `assets` in `index.json`; the `animate-demo` prototype, checked on the user's phone;

@@ -192,6 +192,35 @@ These go inside a `section()`:
 }
 ```
 
+### Styling states
+
+A page script can give parts of the lesson a named state while the reader scrolls through a
+range, with `Class()` (see [States](#states)). The stylesheet says what each state looks like:
+
+```scss
+@include state("highlight") {
+  background: var(--field);
+}
+```
+
+That styles anything in the `highlight` state, such as a table row, and outranks the site's
+own rules for tables and pinned elements. Inside a `section()` or `element()`, `state()` means
+that section or element when it is in the state, and outranks the rule around it, so a state
+can change what the rule sets:
+
+```scss
+@include section("Kidney Scene") {
+  background: url(kidney.jpg) center / auto 120%;
+
+  @include state("lit") {
+    background-color: var(--field);
+  }
+}
+```
+
+In plain CSS, write `main [data-page-state~="highlight"]`. The `~=` matters: an element can
+be in several states at once.
+
 ### Other Sass features
 
 - Anything Sass allows works too: variables, your own mixins, and partials (files whose names
@@ -224,8 +253,8 @@ uses CSS selectors or the page's HTML, which Pandoc generates and may change.
   spaces and hyphens, such as `Twin Scene` and `Twin-Scene`, can't be told apart, so neither
   can be found, and the build warns.
 - Word's bookmarks don't work as names, because Pandoc drops them.
-- **Not everything needs a style.** A section next to a named one, and the tables, images and
-  lists in a section, can be found from it. Here the table section is plain Heading 1 and its
+- **Not everything needs a style.** A section next to a named one, and the tables, images,
+  lists, paragraphs and table rows in a section, can be found from it. Here the table section is plain Heading 1 and its
   table is in Word's own Table Grid, so neither needs a style of its own:
 
   ```js
@@ -257,14 +286,23 @@ Page.Element("Kidney Scene")                       // the heading itself
 | `Page.Section(name)`, `collection.Section(name)` | Sections whose heading is in that style, at any level |
 | `Page.FirstSection()`, `Page.LastSection()` | The first or last Heading 1 section, styled or not. The title page doesn't count |
 | `collection.SectionAfter()`, `collection.SectionBefore()` | The next or previous section at the same level, inside the same section, styled or not. The last Heading 2 in a Heading 1 section has none after it |
-| `Page.Element({ type, index })`, `collection.Element({ type, index })` | Tables, images or lists, styled or not |
+| `Page.Element({ type, index })`, `collection.Element({ type, index })` | Tables, images, lists, paragraphs or table rows, styled or not |
 
 For `Element({ type, index })`:
 
-- `type` is `"table"`, `"image"` or `"list"`. An image is a picture on its own, with its
-  caption if it has one, not one inside a line of text. A list is a whole list: lists inside
-  it belong to it. Pandoc's notes at the end of the page don't count, and anything inside a
-  table belongs to the table.
+- `type` is `"table"`, `"image"`, `"list"`, `"paragraph"` or `"row"`.
+  - An image is a picture on its own, with its caption if it has one, not one inside a line of
+    text.
+  - A list is a whole list: lists inside it belong to it.
+  - A paragraph is one of body text, styled or not. Paragraphs in the title page, lists,
+    tables and captions don't count, and nor does a paragraph that is only a picture (an
+    image) or only a displayed equation.
+  - A row is a table row, counted as in Word: **the first row is index 0, even if it is the
+    header row**, so `index: 1` is the first row under the header. Rows are usually found from
+    their table, as in `table.Element({ type: "row", index: 1 })`. From a section, they count
+    across all its tables.
+  - Pandoc's notes at the end of the page don't count, and anything inside a table belongs to
+    the table, apart from its rows.
 - `index` picks one by position: `0` is the first, `1` the second, `-1` the last, `-2` the
   one before it. Without `index`, you get all of them.
 - On a collection, `index` counts within each member separately, so
@@ -294,8 +332,10 @@ chained.
 | `collection.Pin({ start, drop })` | Holds one element from the start until it lands in a drop zone. |
 | `collection.Animate({ start, end, ...properties })` | Changes properties of each member as the reader scrolls through its own trigger's range. |
 | `collection.Animate({ trigger, ...properties })` | The same, for every member on one trigger made with `Page.Trigger()`. |
+| `collection.Class(name, { start, end })` | Gives each member a named state while the reader is in its own trigger's range. |
+| `collection.Class(name, trigger)` | The same, for every member on one trigger made with `Page.Trigger()`. |
 
-See [Pinning](#pinning) and [Animating](#animating).
+See [Pinning](#pinning), [Animating](#animating) and [States](#states).
 
 ### Triggers
 
@@ -354,9 +394,10 @@ widths.
 ### Pinning
 
 `Pin()` holds an element still on screen while the page scrolls beneath it. Paragraphs, tables
-and images can be pinned, whether found by style or by type. Sections and character styles
-can't: a section is usually taller than the screen, and a character style is part of a line
-of text. Either is an error, and nothing is pinned.
+and images can be pinned, whether found by style or by type. Sections, character styles and
+table rows can't: a section is usually taller than the screen, a character style is part of a
+line of text, and a row is part of its table, so pin the table instead. Any of these is an
+error, and nothing is pinned.
 
 A pinned element has the page's background and a little space above and below it, so it hides
 the text passing beneath it and never sits right against the edge of the screen. A pinned
@@ -505,6 +546,44 @@ gives about 0.8. List the picture in `assets` in `index.json`.
 
 [`content/animate-demo/`](content/animate-demo/) shows each of these.
 
+### States
+
+`Class()` gives each member a named state while the reader is in its range, and takes it away
+before and after, whichever way they scroll or however far they jump. The page's stylesheet
+says what the state looks like (see [Styling states](#styling-states)); the script only says
+when it applies. Here, as the text scrolls past a pinned table, each row is highlighted in
+turn while the paragraph about it crosses the middle of the screen:
+
+```js
+const tableSection = Page.Section("Full Screen Section Marker").SectionAfter();
+const table = tableSection.Element({ type: "table", index: 0 });
+
+// Where the top of one of the section's paragraphs reaches the middle of the screen.
+const paragraphAtMiddle = (index) => ({
+  anchor: tableSection.Element({ type: "paragraph", index }),
+  edges: "etop vcenter",
+});
+
+table.Element({ type: "row", index: 1 }).Class("highlight", {
+  start: paragraphAtMiddle(1),
+  end: paragraphAtMiddle(2),
+});
+table.Element({ type: "row", index: 2 }).Class("highlight", {
+  start: paragraphAtMiddle(2),
+  end: { anchor: tableSection, edges: "ebottom vcenter" },
+});
+```
+
+- The name is one word of letters, digits, hyphens or underscores, not starting with a digit,
+  such as `highlight` or `is-open`. Anything else is an error, and nothing changes.
+- A state is not a class, so it never clashes with the site's class names or Word's.
+- One member can be in several states at once, and several ranges can give it the same state.
+  It keeps the state while any of them is active, so ranges can overlap.
+- When one range ends exactly where the next begins, there is one pixel of scrolling between
+  them where neither applies, never one where both do.
+
+[`content/the-story-so-far/`](content/the-story-so-far/) uses this.
+
 ### Checking
 
 - Open the browser's console to see `Log()` and any warnings or errors, all marked `[Page]`.
@@ -512,8 +591,8 @@ gives about 0.8. List the picture in `assets` in `index.json`.
   and to outline drop zones with a dashed line.
   Messages and markers name a trigger made with `Page.Trigger` by number, as in `Trigger #1`,
   and a collection's triggers by member, as in `Key Point #2`. Members found without a style
-  name say how they were found, as in `section after Kidney Scene #1`, `first section` or
-  `table #2 in Kidney Scene #1`. Positions in these names count from 1, unlike `index`.
+  name say how they were found, as in `section after Kidney Scene #1`, `first section`,
+  `table #2 in Kidney Scene #1` or `row #2 in table #1 in first section`. Positions in these names count from 1, unlike `index`.
   Anything with a style keeps its style name however it was found.
 - A mistake in edges or an option is reported, and the default is used. A trigger with a bad
   anchor is reported and never fires. Either way, the rest of the script still runs.
