@@ -97,6 +97,11 @@ These are agreed with the user:
   Nested sections stay in the column. Adopted December 2026; every page's layout was
   unchanged at all six widths (element positions identical).
 - **Column:** centred at every width, on every page.
+- **Tables:** fill the column by default (`width: 100%`, December 2026). A table too wide for
+  the column grows past it and scrolls sideways in its wrapper. There is no expected table
+  size: tables often work poorly on phones, so sizing always needs caution. For example, at
+  360px even a three-column table scrolls, because each cell's `5rem` minimum adds up to more
+  than the column.
 - **Footnotes and endnotes:** unsupported for now. Sidenotes were removed because reserving
   the margin pushed the column off centre. Pandoc's plain end-of-page notes remain, and the
   build warns. The old sidenote filter and CSS are in commit `36eacb8`.
@@ -429,14 +434,14 @@ Open issues:
      anchored ends, `Log()`, and `Pin()` with GSAP's pinning (`pinSpacing: false`), taking a
      trigger, `{ start, end }` or `{ start, drop }`. Drop zones checked at all six widths. The
      user checked landing on an Android phone before the place was closed up (December 2026);
-     the closed-up version still needs a phone check.
+     the closed-up version was checked with `the-story-so-far`'s table pin (December 2026).
    - Done (December 2026, spec in `specs/section-navigation-and-typed-lookups.md`):
      `SectionAfter()`, `SectionBefore()`, `Page.FirstSection()`, `Page.LastSection()` and
      `Element({ type, index })`, with labels for unstyled members; tables as their wrappers in
      the runtime; closers that close up the pin's margins too; padding on every pin; the table
      style name fix in `word.lua`. Tested in scratch pages and in `the-story-so-far`, whose
-     table pin is held and lands exactly at all six widths. Still needs the user's phone
-     check: the lesson's table pin, and the padding on `pin-demo` and `animate-demo`.
+     table pin is held and lands exactly at all six widths. The user checked it on their
+     Android phone and it looks good (December 2026).
    - Sections and character styles can't be pinned: a pinned section breaks the `main > section`
      column CSS through GSAP's `pin-spacer`.
    - `Animate()` with `backgroundX` and `backgroundY` (see the design decision). Done:
@@ -463,6 +468,10 @@ Open issues:
      diagram is held 0.1px off.
    - Checked on Android: ranges stay put as the address bar shows and hides (see the gotcha).
      iPhone is unchecked, because the user has no iPhone. It is expected to behave the same.
+   - Open, still unfixed: held pins move on phones as the address bar shows and hides. Seen
+     again with `the-story-so-far`'s table pin (December 2026), and left out of scope there.
+     It is related to the address bar gotcha, where the user chose stable ranges over
+     re-measuring.
    - Open: ranges near the end of a page may never finish. Extra space at the end of the page
      is a possible fix, and a design decision for the user.
 6. **Later:** contents pages.

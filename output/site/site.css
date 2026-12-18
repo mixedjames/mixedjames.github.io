@@ -347,7 +347,11 @@ caption p {
   overflow-x: auto;
 }
 
+/* Tables fill the column by default. A table too wide for it still grows past it, and scrolls
+   sideways in its wrapper. */
+
 table {
+  width: 100%;
   border-collapse: collapse;
   border-top: 1px solid var(--ink);
   border-bottom: 1px solid var(--ink);

@@ -8,12 +8,14 @@ local here = PANDOC_SCRIPT_FILE:match("^(.*[/\\])") or ""
 local docx = dofile(here .. "docx.lua")
 
 -- Styles Word applies by default, which carry no meaning for the page. Lower case.
+-- "tablegrid" is Table Grid's ID, kept for a docx whose style list doesn't name it, where
+-- table_style() can't turn the ID into the name.
 local noise = {}
 for _, name in ipairs {
   "normal", "body text", "first paragraph", "compact", "list paragraph",
   "caption", "image caption", "table caption", "captioned figure",
   "footnote text", "endnote text", "footnote reference", "endnote reference",
-  "hyperlink", "table", "table grid", "normal table",
+  "hyperlink", "table", "table grid", "tablegrid", "normal table",
 } do
   noise[name] = true
 end
