@@ -297,8 +297,21 @@ mark {
 
 /* Figures and tables */
 
-img {
+/* .svg-image is an SVG image the build inlined (build/svg.mjs). It is sized like an <img>,
+   from its width, height and viewBox, but has no panel: a drawing made for the site sets its
+   own background.
+
+   Every image fits the column and is at most half the screen's height, scaled down in
+   proportion: width: auto lets the height limit narrow an inline <svg> too, which would
+   otherwise keep its full width and shrink its drawing inside it. svh is the screen's height
+   with the browser's toolbars showing, so the size doesn't change as they hide; vh is the
+   fallback. A page overrides the limit with the Sass image-height() mixin. */
+img,
+.svg-image {
   max-width: 100%;
+  max-height: 50vh;
+  max-height: 50svh;
+  width: auto;
   height: auto;
 }
 
@@ -311,8 +324,17 @@ figure {
   margin: 1.5rem 0;
 }
 
-figure img {
+/* Images narrower than the column are centred. A figure's image is a block, centred by its
+   margins. An image alone in its paragraph (marked image-alone by word.lua) stays on its line,
+   which is centred, so the paragraph keeps its height. */
+figure img,
+figure .svg-image {
   display: block;
+  margin-inline: auto;
+}
+
+p:has(> .image-alone) {
+  text-align: center;
 }
 
 figcaption,

@@ -9,6 +9,7 @@
 // Build-time only: the build puts build/sass/ on Sass's load path, and nothing here is copied
 // to output/. Each mixin's comment shows the CSS it produces.
 
+@use "sass:math";
 @use "sass:meta";
 @use "sass:string";
 
@@ -127,9 +128,9 @@
   }
 }
 
-// Centres each line of text, including captions, and anything narrower than the column, such
-// as an image or a table. Table cells stay left-aligned, so columns still line up, and so do
-// list items, within a list centred as a block.
+// Centres each line of text, including captions, and tables narrower than the column. (The
+// site centres images already.) Table cells stay left-aligned, so columns still line up, and
+// so do list items, within a list centred as a block.
 @mixin centred-horizontally {
   text-align: center;
 
@@ -138,7 +139,6 @@
     text-align: center;
   }
 
-  figure img,
   table {
     margin-inline: auto;
   }
@@ -188,6 +188,36 @@
   }
 }
 
+// The tallest the images inside this section or element may be, instead of the site's half
+// of the screen. They are scaled down in proportion, and never wider than the column. Use
+// svh for a share of the screen, which on a phone is its height with the browser's toolbars
+// showing, so the image fits either way, and doesn't change size as they hide. none removes
+// the limit, leaving only the column's width.
+//
+//   @include section("Kidney Scene") { @include image-height(70svh); }
+//   → main section[data-word-style="Kidney Scene"] :is(img, .svg-image) {
+//       max-height: 70vh;
+//       max-height: 70svh;
+//     }
+//
+// An image has no Word style of its own, so this is used inside section(), or element() with
+// the style of the image's paragraph or figure. vh is the fallback for older browsers.
+@mixin image-height($max) {
+  @if not & {
+    @error "image-height() goes inside section() or element(), such as @include section(\"Kidney Scene\") { @include image-height(70svh); }";
+  }
+  $length: meta.type-of($max) == "number" and not math.is-unitless($max);
+  @if not ($length or $max == none) {
+    @error "image-height() needs a length, such as image-height(70svh), or none, not #{meta.inspect($max)}";
+  }
+  :is(img, .svg-image) {
+    @if $length and math.unit($max) == "svh" {
+      max-height: math.div($max, 1svh) * 1vh;
+    }
+    max-height: $max;
+  }
+}
+
 // Centres the content both ways: centred-vertically and centred-horizontally together.
 // Written out rather than including both, which would repeat the section's rule in the CSS.
 @mixin centred {
@@ -211,7 +241,6 @@
     text-align: center;
   }
 
-  figure img,
   table {
     margin-inline: auto;
   }

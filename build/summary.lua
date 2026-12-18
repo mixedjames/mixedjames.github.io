@@ -12,11 +12,15 @@ local here = PANDOC_SCRIPT_FILE:match("^(.*[/\\])") or ""
 local Styles = dofile(here .. "word.lua")[1]
 local docx = dofile(here .. "docx.lua")
 
--- Styles also records each Word style's exact name for the page's scripts. The home page
--- list and search.json don't need it.
+-- Styles also records each Word style's exact name for the page's scripts, and marks SVG
+-- images for the build to inline. The home page list and search.json need neither.
 local Unname = {
   Span = function(el)
     el.attributes["data-word-style"] = nil
+    return el
+  end,
+  Image = function(el)
+    el.attributes["data-svg-inline"] = nil
     return el
   end,
 }

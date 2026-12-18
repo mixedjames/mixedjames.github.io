@@ -23,6 +23,17 @@
 //
 //   tableSection.Element({ type: "table", index: 0 }).Element({ type: "row", index: 1 });
 //
+// Part() finds parts of a drawing in an SVG image by the IDs its author gave them in the SVG
+// editor. The build inlines SVG images so their parts are on the page. Part() works only on a
+// collection of images, or of parts, to find parts inside them, never on Page:
+//
+//   const drawing = Page.Section("Kidney Scene").Element({ type: "image", index: 0 });
+//   drawing.Part("arrow1").Class("lit", { start, end });
+//
+// Unlike other lookups on a collection, Part() warns when it finds nothing, and lists the
+// names the image has, because part names are easy to mistype. Parts work with Log(), Class()
+// and as trigger anchors, but can't be pinned or animated yet.
+//
 // Every lookup returns a collection, which may be empty but is never null, so a chain always
 // runs to the end. Actions apply to each member of a collection separately, and return the
 // same collection so they can be chained.
@@ -115,6 +126,14 @@ const DROP = "data-page-drop";
 // Marks the empty block after a pin with a drop zone that closes up the pin's own place.
 // site.css styles it.
 const CLOSER = "data-page-closer";
+
+// The build (build/svg.mjs) inlines SVG images as <svg class="svg-image">, and writes the ID
+// each part had in the drawing, exactly as its author wrote it, to this attribute.
+const IMAGE_SVG = "svg.svg-image";
+const PART = "data-svg-part";
+
+// An image on the page: an <img>, or an SVG image the build inlined.
+const IMAGE = `img, ${IMAGE_SVG}`;
 
 // Holds the names Class() has set on an element, separated by spaces, such as "highlight".
 // A page's stylesheet styles them with the Sass state() mixin, or [data-page-state~="highlight"].
@@ -252,7 +271,7 @@ function outerBlock(block) {
 
 // True for a paragraph that is only an image, which is found as an image instead.
 function isImageOnly(paragraph) {
-  return holdsOnly(paragraph, paragraph.querySelector(":scope > img"));
+  return holdsOnly(paragraph, paragraph.querySelector(`:scope > :is(${IMAGE})`));
 }
 
 // True for a paragraph that is only a display equation. A reader sees an equation, not text.
@@ -292,7 +311,7 @@ const TYPES = Object.freeze({
     [...document.querySelectorAll("main table")].filter((node) => inLesson(node) && !inTable(node)),
   image: () => [
     ...new Set(
-      [...document.querySelectorAll("main img")]
+      [...document.querySelectorAll(`main :is(${IMAGE})`)]
         .filter((node) => inLesson(node) && !inTable(node))
         .map(imageBlock)
         .filter((block) => block !== null)
@@ -413,6 +432,93 @@ function pageTyped(options) {
         `This page has ${count || "no"} ${spec.type}${count === 1 ? "" : "s"}.` +
         (TYPE_NOTES[spec.type] ?? "")
     );
+  }
+  return new Collection(found);
+}
+
+// Drawing parts
+//
+// Part(name) finds parts inside SVG images by the IDs their authors gave them in the SVG
+// editor. The build inlines each SVG image, prefixes its IDs so they can't clash on the page,
+// and keeps each original ID in data-svg-part, which is all the runtime reads.
+
+// True for a member that is a part of a drawing, found by Part().
+function isPart(node) {
+  return node instanceof SVGElement && node.closest(IMAGE_SVG) !== null;
+}
+
+// The image a member stands for, or null if the member isn't an image. An image member is the
+// block that is only the image (imageBlock()), so it is found by its kind, or by a style on its
+// paragraph or figure.
+function imageOf(node) {
+  return [...node.querySelectorAll(IMAGE)].find((image) => imageBlock(image) === node) ?? null;
+}
+
+// How many part names a warning lists before it gives up listing them.
+const LISTED_PARTS = 12;
+
+// The parts named name inside each member, for Part(). A member that is an image is searched
+// with its root; a member that is a part is searched inside, so a part can be found inside a
+// named group. Members that aren't images, and images the build didn't inline, are reported and
+// give nothing. Unlike other chained lookups, finding nothing warns, because part names are
+// exact, chosen by the drawing's author, and easy to mistype.
+function parts(members, args) {
+  const name = args[0];
+  if (args.length !== 1 || typeof name !== "string" || name === "") {
+    console_.error(
+      `Part() needs one part name: the ID its author gave it in the SVG editor, such as ` +
+        `Part("arrow1"), so nothing is found`
+    );
+    return new Collection([]);
+  }
+  const notImages = [];
+  const found = [];
+  const seen = new Set();
+  for (const member of members) {
+    let within;
+    let candidates;
+    if (isPart(member.node)) {
+      within = member.node;
+      candidates = [...within.querySelectorAll(`[${PART}]`)];
+    } else {
+      const image = imageOf(member.node);
+      if (!image) {
+        notImages.push(member.label);
+        continue;
+      }
+      if (image.localName === "img") {
+        const src = image.getAttribute("src") ?? "";
+        const why = /\.svg$/i.test(src)
+          ? "is an SVG the build couldn't inline; see the build's warnings"
+          : `is a ${/\.(\w+)$/.exec(src)?.[1].toUpperCase() ?? "picture"}, not an SVG`;
+        console_.error(`Part(): ${member.label} ${why}, so it has no parts to find`, image);
+        continue;
+      }
+      within = image;
+      candidates = [image, ...image.querySelectorAll(`[${PART}]`)];
+    }
+    const matches = candidates.filter((node) => node.getAttribute(PART) === name);
+    if (matches.length === 0) {
+      const names = candidates.map((node) => node.getAttribute(PART)).filter((n) => n && n !== name);
+      const list = names.map((n) => JSON.stringify(n)).join(", ");
+      const has =
+        names.length === 0
+          ? "It has no named parts."
+          : names.length <= LISTED_PARTS
+            ? `Its parts: ${list}.`
+            : `It has ${names.length} named parts.`;
+      console_.warn(`Part(${JSON.stringify(name)}) found nothing in ${member.label}. ${has}`, within);
+    }
+    for (const node of matches) {
+      if (!seen.has(node)) {
+        seen.add(node);
+        found.push(new Member(node, `part ${name} in ${member.label}`));
+      }
+    }
+  }
+  if (notImages.length > 0) {
+    const verb = notImages.length === 1 ? "isn't an image" : "aren't images";
+    console_.error(`Part(): ${notImages.join(", ")} ${verb}, so ${notImages.length === 1 ? "it has" : "they have"} no parts to find`);
   }
   return new Collection(found);
 }
@@ -555,6 +661,13 @@ function parseDrop(who, value) {
   }
   const member = single(who, `drop ${place}`, value[place], "nothing is pinned");
   if (!member) {
+    return null;
+  }
+  if (isPart(member.node)) {
+    console_.error(
+      `${who}: ${member.label} is a part of a drawing, so a drop zone can't go ${place} it, ` +
+        `and nothing is pinned. Use its image instead`
+    );
     return null;
   }
   if (member.node.localName === "span") {
@@ -1064,6 +1177,13 @@ class Collection {
     return neighbours("SectionBefore", "before", this.#members, args);
   }
 
+  // The parts of each member's drawing whose ID, as its author gave it in the SVG editor, is
+  // exactly name. Each member must be an image, or a part, to find parts inside it. Warns if
+  // a member has no such part.
+  Part(...args) {
+    return parts(this.#members, args);
+  }
+
   // Gives each member its own trigger, anchored on the member unless an end names another
   // anchor, and returns the triggers. Returns none if the options can't be used. verb says what
   // the action does, for the message when there are no members.
@@ -1179,6 +1299,10 @@ class Collection {
         span: ["a character style", "Pin an element, such as a paragraph or table, instead"],
         tr: ["a table row", "Pin its table instead"],
       };
+      if (isPart(member.node)) {
+        console_.error(`Pin(): ${member.label} is a part of a drawing, which can't be pinned, so it isn't. Pin its image instead`);
+        return;
+      }
       if (Object.hasOwn(unpinnable, member.node.localName)) {
         const [kind, instead] = unpinnable[member.node.localName];
         console_.error(`Pin(): ${member.label} is ${kind}, which can't be pinned, so it isn't. ${instead}`);
@@ -1270,6 +1394,13 @@ class Collection {
     }
 
     this.#members.forEach((member, i) => {
+      if (isPart(member.node)) {
+        console_.error(
+          `${who}: ${member.label} is a part of a drawing, and Animate() has no properties for ` +
+            `drawing parts yet, so it isn't animated`
+        );
+        return;
+      }
       const done = animated.get(member.node) ?? new Set();
       const fresh = properties.filter((property) => {
         if (done.has(property.name)) {

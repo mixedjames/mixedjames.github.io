@@ -10,8 +10,10 @@ static site to `./output`, which is committed and published by GitHub Pages.
 - [Pandoc](https://pandoc.org) 3.x
 - [Node.js](https://nodejs.org) 20 or later
 
-The only npm dependency is [Sass](https://sass-lang.com), pinned to an exact version in
-`package.json`. Install it once, and again whenever `package-lock.json` changes:
+The npm dependencies are [Sass](https://sass-lang.com), which compiles page stylesheets, and
+[`@xmldom/xmldom`](https://github.com/xmldom/xmldom), an XML parser the build uses to check SVG
+images (see [SVG images](#svg-images)). Both are pinned to exact versions in `package.json`.
+Install them once, and again whenever `package-lock.json` changes:
 
 ```sh
 npm ci
@@ -130,11 +132,50 @@ still works.
 - **Footnotes and endnotes:** not supported yet. They are listed plainly at the end of the
   page, and the build warns. Sidenotes will be redesigned later.
 - **Captions:** use Word's Insert Caption. Figures and tables are numbered automatically.
-- **Images:** PNG, JPEG, GIF and SVG all work. Add alt text in Word, or the build warns.
+- **Images:** PNG, JPEG, GIF and SVG all work. Add alt text in Word, or the build warns. Every
+  image fits the column and is at most half the screen's height, scaled down in proportion,
+  and centred if it is narrower than the column. A page's stylesheet can change the height
+  limit (see [Image sizes](#image-sizes)). SVG images are built into the page itself: see
+  [SVG images](#svg-images).
 - **Equations:** use Word's equation editor.
 
 Word's temporary files (`~$*.docx`, `~WRL*.tmp`) are ignored by git.
 
+### SVG images
+
+The build puts each SVG image into the page as the drawing itself, rather than as a picture
+file, so a page's script can find the parts inside it (see [Parts of drawings](#parts-of-drawings)).
+On the page it looks the same as a picture, but with no white panel behind it: a drawing made
+for the site sets its own background, and anything drawn in black on a see-through background
+will hardly show on the dark page.
+
+- **Naming parts:** a part's name is its ID, set in the SVG editor (in Inkscape, Object ▸
+  Object Properties, or the `id` in Edit ▸ XML Editor). Word keeps the IDs when you place the
+  SVG. Every element with an ID is a part, including IDs the editor made up, such as `layer1`.
+- **Word rewrites the SVG** when it saves, and loses some things on the way. Inkscape's
+  arrowheads, for example, take their colour from their line (`fill:context-stroke`), which
+  Word drops, so they turn black, in Word too. Give such a marker an explicit fill in the
+  editor's XML Editor, and place the SVG again.
+- **What the build refuses:** because the drawing becomes part of the page, the build checks
+  it first, and leaves it as an ordinary picture if anything in it could run a script, load
+  something from elsewhere or reach outside the drawing. It refuses, rather than removing the
+  problem, so nothing changes without you knowing. The build then warns with the first reason:
+
+  ```
+  warning: content/renal/renal.docx: media/image3.svg not inlined: <script> is not allowed
+  ```
+
+  It allows shapes (`path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`),
+  text (`text`, `tspan`), structure (`svg`, `g`, `defs`, `symbol`, `use`, `title`, `desc`),
+  markers, gradients, patterns, clip paths and masks. It refuses everything else, including
+  `<script>`, `<style>`, `<image>`, `<foreignObject>`, links (`<a>`) and animation elements;
+  any `on…` attribute; `data-` attributes; elements and attributes from other namespaces,
+  such as Inkscape's own; links and `url(…)` that don't name a part of the same drawing, such
+  as `url(#gradient1)`; `javascript:` and `data:` anywhere; `@`, backslashes and CSS functions
+  that load files in `style` attributes; DOCTYPEs and processing instructions; duplicate IDs;
+  and files over 1 MiB. An image the build refused works as an ordinary picture, but its parts
+  can't be found.
+- An SVG image's title (from Word's alt text title field) is dropped. Its alt text is kept.
 ## Page stylesheets
 
 A page's stylesheet (the `style` field in `index.json`) is either plain CSS, ending `.css`, or
@@ -182,7 +223,7 @@ These go inside a `section()`:
 |---|---|
 | `full-screen` | Makes the section at least one screen tall, and taller if its content needs it, as the title page is. It doesn't centre the content. |
 | `centred-vertically` | Centres the content up and down within the section. It only shows when the section is taller than its content, as with `full-screen`. |
-| `centred-horizontally` | Centres each line of text, including captions, and images and tables narrower than the column. Table cells stay left-aligned. A list is centred as a block, with its items left-aligned so the numbers or bullets line up. |
+| `centred-horizontally` | Centres each line of text, including captions, and tables narrower than the column. (Images are always centred.) Table cells stay left-aligned. A list is centred as a block, with its items left-aligned so the numbers or bullets line up. |
 | `centred` | Both kinds of centring. |
 | `text-band(colour, padding)` | A solid band of `colour` behind the content, the full width of the screen, so text stays readable over a background picture. It reaches `padding` (default `1.5rem`) above the first block and below the last, and takes no space, so nothing moves. Spaces between blocks of more than twice `padding` show the picture through. |
 
@@ -192,6 +233,23 @@ These go inside a `section()`:
   @include centred;
 }
 ```
+
+### Image sizes
+
+Every image is at most half the screen's height, so a pinned image leaves room for the text
+scrolling past it. To change the limit for the images in a section, or in an element whose
+paragraph or figure has a style, use `image-height()` inside `section()` or `element()`:
+
+```scss
+@include section("Kidney Scene") {
+  @include image-height(70svh);   // or a length such as 300px, or none for no limit
+}
+```
+
+Images are scaled down in proportion, never wider than the column, and centred. `svh` is a
+share of the screen's height with the browser's toolbars showing, so on a phone the image fits
+either way and doesn't change size as they hide. An image has no Word style of its own, so
+`image-height()` can't be used on its own, outside `section()` or `element()`.
 
 ### Styling states
 
@@ -288,6 +346,7 @@ Page.Element("Kidney Scene")                       // the heading itself
 | `Page.FirstSection()`, `Page.LastSection()` | The first or last Heading 1 section, styled or not. The title page doesn't count |
 | `collection.SectionAfter()`, `collection.SectionBefore()` | The next or previous section at the same level, inside the same section, styled or not. The last Heading 2 in a Heading 1 section has none after it |
 | `Page.Element({ type, index })`, `collection.Element({ type, index })` | Tables, images, lists, paragraphs or table rows, styled or not |
+| `collection.Part(name)` | Parts of drawings in SVG images, by the ID their author gave them (see [Parts of drawings](#parts-of-drawings)) |
 
 For `Element({ type, index })`:
 
@@ -321,6 +380,40 @@ are an error.
 
 Actions apply to each member separately and return the same collection, so they can be
 chained.
+
+### Parts of drawings
+
+`Part(name)` finds the parts of a drawing in an SVG image by their IDs (see
+[SVG images](#svg-images)). Find the image first, by its type or by a style on its paragraph or
+figure:
+
+```js
+const section = Page.Section("Animated Images Section Marker");
+const drawing = section.Element({ type: "image", index: 0 });
+
+drawing.Part("followMe1").Class("lit", { start: "etop vbottom", end: "ebottom vtop" });
+```
+
+- Names match the ID exactly. Many drawings share names such as `arrow1`, so `Part()` works
+  only on a collection, never on `Page`, and finds parts only in its members' drawings.
+- `Part()` on a part finds parts inside it, such as a part inside a named group:
+  `drawing.Part("kidney").Part("cortex")`.
+- **Unlike other lookups from a collection, `Part()` warns when it finds nothing,** naming the
+  part and the image and listing the names the image has, because part names are easy to
+  mistype and a script that quietly does nothing gives no clue why.
+- A member that isn't an image or a part, such as a section or a table, is an error. So is an
+  image that isn't an inlined SVG: the error says whether it is a PNG (or another kind of
+  picture) or an SVG the build refused, whose reason is in the build's warnings.
+- `Element()` and `Section()` on a part find nothing; `SectionAfter()` and `SectionBefore()`
+  are errors, as for anything that isn't a section.
+- Parts work with `Log()` and `Class()`, which puts the state on the part itself, so the
+  page's stylesheet can change its stroke, fill or opacity. They can be a trigger's anchor.
+  They can't be pinned, animated or have a drop zone next to them yet: each is an error.
+- A part's edges, as an anchor, are those of its shape, without its stroke or markers. A
+  straight horizontal line has no height, so a range on it alone is a single point.
+- Ranges anchored on a part of a pinned image are measured where the part would be if the
+  image weren't held. While the image is held, anchor ranges on the text scrolling past
+  instead.
 
 ### Actions
 
@@ -395,9 +488,10 @@ widths.
 ### Pinning
 
 `Pin()` holds an element still on screen while the page scrolls beneath it. Paragraphs, tables
-and images can be pinned, whether found by style or by type. Sections, character styles and
-table rows can't: a section is usually taller than the screen, a character style is part of a
-line of text, and a row is part of its table, so pin the table instead. Any of these is an
+and images can be pinned, whether found by style or by type. Sections, character styles,
+table rows and parts of drawings can't: a section is usually taller than the screen, a
+character style is part of a line of text, a row is part of its table, so pin the table
+instead, and a part is part of its image, so pin the image instead. Any of these is an
 error, and nothing is pinned.
 
 A pinned element has the page's background and a little space above and below it, so it hides
@@ -431,7 +525,7 @@ Page.Element("Diagram").Pin({
 ```
 
 - `drop` takes `before` or `after`, not both. Its lookup must find exactly one element or
-  section, and not a character style. Choose whichever is part of the same story as the pin,
+  section, and not a character style or a part of a drawing. Choose whichever is part of the same story as the pin,
   so the script doesn't depend on unrelated content.
 - The drop zone must be below the pin, and not right next to it.
 - The range ends as the drop zone reaches the pin, wherever on screen the pin is held, so
@@ -481,6 +575,8 @@ Each property takes a pair of values, `[from, to]`. Both must be strings in the 
 More properties will follow. Any other name is an error, and that property is ignored; the
 rest of the animation still runs. A bad value is an error too, and its property is ignored.
 `start`, `end` and `trigger` are never properties.
+
+Parts of drawings can't be animated yet: `Animate()` on one is an error.
 
 For now, each property of a member can be animated only once. A second `Animate()` of the same
 property on the same member is an error and is ignored.
@@ -596,7 +692,8 @@ table.Element({ type: "row", index: 2 }).Class("highlight", {
   Messages and markers name a trigger made with `Page.Trigger` by number, as in `Trigger #1`,
   and a collection's triggers by member, as in `Key Point #2`. Members found without a style
   name say how they were found, as in `section after Kidney Scene #1`, `first section`,
-  `table #2 in Kidney Scene #1` or `row #2 in table #1 in first section`. Positions in these names count from 1, unlike `index`.
+  `table #2 in Kidney Scene #1`, `row #2 in table #1 in first section` or
+  `part arrow1 in image #1 in Kidney Scene #1`. Positions in these names count from 1, unlike `index`.
   Anything with a style keeps its style name however it was found.
 - A mistake in edges or an option is reported, and the default is used. A trigger with a bad
   anchor is reported and never fires. Either way, the rest of the script still runs.
@@ -625,6 +722,7 @@ build before committing.
 |---|---|
 | `content/` | Page sources: Word documents, `index.json` files, page CSS and JS |
 | `build/build.mjs` | The build script |
+| `build/svg.mjs` | Checks SVG images and puts them into the page (see [SVG images](#svg-images)) |
 | `build/word.lua` | Pandoc filter that turns Word's output into clean HTML |
 | `build/sass/` | The Sass mixins that page stylesheets use (`_page.scss`). Used only by the build |
 | `build/docx.lua` | Helpers for reading parts of the docx that Pandoc doesn't pass on |
@@ -635,7 +733,7 @@ build before committing.
 | `build/home.html` | The HTML template for the home page |
 | `build/head.html` | The `<head>` shared by both templates |
 | `output/` | The generated site, committed and published |
-| `package.json`, `package-lock.json` | The pinned npm dependency (Sass) |
+| `package.json`, `package-lock.json` | The pinned npm dependencies (Sass and `@xmldom/xmldom`) |
 | `.npmrc` | npm settings: optional dependencies are left out |
 | `.github/workflows/pages.yml` | The publishing workflow |
 

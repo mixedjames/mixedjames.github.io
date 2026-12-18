@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="500"
+   height="500"
+   viewBox="0 0 132.29165 132.29165"
+   version="1.1"
+   id="svg1"
+   inkscape:version="1.4 (e7c3feb1, 2024-10-09)"
+   sodipodi:docname="drawing.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview1"
+     pagecolor="#000000"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="mm"
+     inkscape:zoom="1.0482005"
+     inkscape:cx="207.49847"
+     inkscape:cy="274.27959"
+     inkscape:window-width="1920"
+     inkscape:window-height="1022"
+     inkscape:window-x="0"
+     inkscape:window-y="30"
+     inkscape:window-maximized="0"
+     inkscape:current-layer="layer1" />
+  <defs
+     id="defs1">
+    <marker
+       style="overflow:visible"
+       id="marker2"
+       refX="0"
+       refY="0"
+       orient="auto-start-reverse"
+       inkscape:stockid="Dart arrow"
+       markerWidth="1"
+       markerHeight="1"
+       viewBox="0 0 1 1"
+       inkscape:isstock="true"
+       inkscape:collect="always"
+       preserveAspectRatio="xMidYMid">
+      <path
+         style="fill:white;fill-rule:evenodd;stroke:none"
+         d="M 0,0 5,-5 -12.5,0 5,5 Z"
+         transform="scale(-0.5)"
+         id="path2" />
+    </marker>
+  </defs>
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <path
+       id="followMe1"
+       style="fill:none;stroke:#ffffff;stroke-width:0.529167"
+       d="m 18.417335,13.378087 h 46.832388 m 5.820833,0 h 41.011554 c 2.93158,0 5.29167,2.360083 5.29167,5.291667 v 94.674436 c 0,2.93158 -2.36009,5.29166 -5.29167,5.29166 H 18.417335 c -2.931583,0 -5.291666,-2.36008 -5.291666,-5.29166 V 18.669754 c 0,-2.931584 2.360083,-5.291667 5.291666,-5.291667"
+       sodipodi:nodetypes="cccsssssssc" />
+    <path
+       style="fill:none;stroke:#ffffff;stroke-width:0.529167;marker-end:url(#marker2)"
+       d="M 8.3297518,6.5628347 H 12.873253"
+       id="arrow1" />
+    <rect
+       style="fill:#225500;stroke:#ffffff;stroke-width:0.529167"
+       id="animateMe1"
+       width="66.890427"
+       height="71.181519"
+       x="31.804506"
+       y="31.047256" />
+  </g>
+</svg>

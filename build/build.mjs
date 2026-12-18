@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { MARK as SVG_MARK, inlineSvgs } from "./svg.mjs";
 
 const run = promisify(execFile);
 
@@ -213,6 +214,9 @@ async function readStyle(dir, config) {
   }
 }
 
+// xmldom, loaded the first time a page has an SVG image, for build/svg.mjs.
+let xmldom;
+
 // Builds a page or the home page. css is the page's stylesheet, from readStyle(). extraArgs
 // are passed to Pandoc as they are.
 async function buildPage(dir, config, css, extraArgs = []) {
@@ -265,6 +269,22 @@ async function buildPage(dir, config, css, extraArgs = []) {
     // Pandoc runs from the page's output directory so that media links are relative.
     const { stderr } = await run("pandoc", args, { cwd: outDir });
     if (stderr) process.stderr.write(stderr);
+
+    // SVG images become the SVG itself, so page scripts can reach their parts. Done after
+    // Pandoc, because the SVGs exist only once Pandoc has extracted them.
+    const pageFile = path.join(outDir, config.output);
+    const html = await readFile(pageFile, "utf8");
+    if (html.includes(SVG_MARK)) {
+      if (!xmldom) {
+        try {
+          xmldom = await import("@xmldom/xmldom");
+        } catch {
+          throw new ContentError(`${path.relative(root, path.join(dir, config.source))} has SVG images, which need @xmldom/xmldom, which isn't installed: run npm ci`);
+        }
+      }
+      const source = path.relative(root, path.join(dir, config.source));
+      await writeFile(pageFile, await inlineSvgs(html, { outDir, source, xmldom }));
+    }
 
     // Assets keep their paths relative to the page, so the page's CSS and script can use the
     // same relative URLs as in content/. An asset removed from the list stays in output until

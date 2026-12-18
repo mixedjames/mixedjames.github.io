@@ -125,20 +125,46 @@ hosted locally in `site/fonts/` rather than loaded from Google.
 Custom Word styles become CSS classes so that page stylesheets can address them. Custom
 heading styles must be based on a built-in heading style.
 
+Every image fits the text column and is at most half the screen's height, scaled down in
+proportion and centred, so a pinned image leaves room for the text scrolling past it. A page's
+stylesheet can change the limit for a section or a styled element.
+
+## SVG images
+
+SVG images are inlined into the page at build time, so page scripts can reach the parts inside
+them, and page stylesheets can style them later. Inlining at build time, rather than fetching
+them in the browser, keeps lookups immediate and the page from shifting as drawings arrive.
+Inlined drawings have no white panel behind them: a drawing made for the site sets its own
+background.
+
+Because an inlined SVG becomes part of the page, the build checks each one first, against a
+short allow-list of elements and attributes, with an XML parser (`@xmldom/xmldom`, the
+project's second npm dependency, pinned like Sass). An SVG with anything that could run a
+script, load something from elsewhere or reach outside the drawing is refused, not cleaned:
+it stays an ordinary picture and the build warns with the reason. Cleaning would hide
+surprises from the author, and a refusal list is short enough to review.
+
+A drawing's parts are named by their IDs in the SVG editor. The build prefixes every ID so
+that two drawings on one page can't clash, and keeps each original ID in an attribute that only
+site code reads, as it does for Word style names. Scripts find parts with `Part(name)` on a
+collection, never on `Page`, because part names belong to a drawing and many drawings share
+names such as `arrow1`.
+
 ## Page stylesheets
 
 A page's stylesheet is either plain CSS (`.css`), inlined as it is, or Sass (`.scss`), which the
 build compiles into readable CSS before inlining it; the one `style` field takes either, by
-extension. Sass comes from the `sass` npm package, pinned to an exact version: the project's
-only npm dependency.
+extension. Sass comes from the `sass` npm package, pinned to an exact version. It and the
+XML parser for SVG images are the project's only npm dependencies.
 
 The site provides Sass mixins (`build/sass/`, used only by the build) so that stylesheets, like
 scripts, find parts of a lesson by Word style name rather than by Pandoc's markup:
 `section("Kidney Scene")` and `element("Key Point")`. They match on the exact style name that
 the build's filter records in the HTML, so if Pandoc's output changes, only the filter and the
 mixins change, not the lessons. Layout mixins give common layouts a name: `full-screen`, and
-`centred-vertically`, `centred-horizontally` and `centred`. `state("highlight")` styles
-whatever a page script has put in that state (see `Class()` below).
+`centred-vertically`, `centred-horizontally` and `centred`. `image-height()` changes the
+height limit on images. `state("highlight")` styles whatever a page script has put in that
+state (see `Class()` below).
 
 A Sass error stops the build before anything is written, as a mistake in `index.json` does.
 
@@ -158,7 +184,8 @@ positions an author sees in Word: the section before or after another
 (`SectionAfter()`, `SectionBefore()`), the first or last Heading 1 section
 (`Page.FirstSection()`, `Page.LastSection()`), and tables, images, lists, paragraphs or table
 rows by position (`Element({ type: "table", index: 0 })`). Rows count as in Word, so a table's
-header row is index 0. Some sections will always need naming.
+header row is index 0. Some sections will always need naming. Parts of an SVG drawing are found
+from its image by the IDs its author gave them (`Part("arrow1")`).
 
 Lookups return collections, which may be empty but are never null, and actions on a collection
 apply to each member.
@@ -203,7 +230,8 @@ The build system should operate in two modes:
 2. Watch mode - the tool observes the filesystem and rebuilds on changes
 
 The build is a small Node script. A page is rebuilt when a hash of its inputs changes: its
-docx, css, js and `index.json`, the shared template and filters, and the Pandoc version. Output
+docx, css, js and `index.json`, the shared template and filters, the Pandoc version, and the
+versions of Sass and the XML parser. Output
 from pages that have been renamed or removed is deleted.
 
 Word creates hidden temporary files while editing (`~$*`, `~WRL*.tmp`). These must not trigger

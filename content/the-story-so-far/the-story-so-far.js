@@ -36,3 +36,13 @@ Page.Section("Full Screen Section Marker").Animate({
   end: "ebottom vtop",
   backgroundY: ["100%", "0%"],
 });
+
+// The drawing in the animated images section is held at the bottom of the screen from when its
+// bottom first reaches the bottom of the screen, while the section's text scrolls past, then
+// lands after the section's last paragraph. A bottom start hides no text before the pin starts.
+const imageSection = Page.Section("Animated Images Section Marker");
+const drawing = imageSection.Element({ type: "image", index: 0 });
+drawing.Pin({
+  start: "ebottom vbottom",
+  drop: { after: imageSection.Element({ type: "paragraph", index: -1 }) },
+});

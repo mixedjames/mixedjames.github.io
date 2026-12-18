@@ -152,11 +152,17 @@ function Styles.Header(el)
   return el
 end
 
+-- SVG images are marked with data-svg-inline, for build.mjs, which replaces each marked <img>
+-- with the SVG itself once Pandoc has extracted it, or removes the mark if the SVG fails its
+-- safety checks. The mark is private to the build and never reaches a finished page.
 function Styles.Image(el)
   el.attributes.width = nil
   el.attributes.height = nil
   if #el.caption == 0 then
     io.stderr:write("[WARNING] Image has no alt text: " .. el.src .. "\n")
+  end
+  if el.src:lower():match("%.svg$") then
+    el.attributes["data-svg-inline"] = ""
   end
   return el
 end
@@ -242,7 +248,30 @@ function Blocks.Table(el)
   return pandoc.Div({ el }, { class = "table-scroll" })
 end
 
+-- An image alone in its paragraph is marked with the class image-alone, so site.css can
+-- centre it. CSS alone can't tell such a paragraph from a line of text with one picture in it.
+-- Images in figures need no mark: a figure is only ever its image and caption.
+-- Returns true if it marked one.
+local function mark_lone_image(para)
+  local image = nil
+  for _, inline in ipairs(para.content) do
+    if inline.t == "Image" and not image then
+      image = inline
+    elseif inline.t ~= "Space" and inline.t ~= "SoftBreak" then
+      return false
+    end
+  end
+  if image then
+    image.classes:insert("image-alone")
+  end
+  return image ~= nil
+end
+
 function Blocks.Para(el)
+  -- A filter's changes to an element are kept only if it returns the element.
+  if mark_lone_image(el) then
+    return el
+  end
   local has_math = false
   for _, inline in ipairs(el.content) do
     if inline.t == "Math" and inline.mathtype == "DisplayMath" then

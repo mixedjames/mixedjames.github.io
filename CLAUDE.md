@@ -28,18 +28,19 @@ npm ci          # installs the pinned dependencies (once, and after package-lock
 npm run build   # copies build/site/ to output/site/ and rebuilds every page
 ```
 
-Requires Pandoc 3.x (tested with 3.8.2.1) and Node 20 or later. The only npm dependency is
-`sass`, pinned to an exact version. Never add another without asking (see the page
-stylesheets decision). `.npmrc` leaves out optional dependencies, such as Sass's native file
+Requires Pandoc 3.x (tested with 3.8.2.1) and Node 20 or later. The npm dependencies are
+`sass` and `@xmldom/xmldom`, each pinned to an exact version. Never add another without asking
+(see the page stylesheets and SVG images decisions). `.npmrc` leaves out optional dependencies, such as Sass's native file
 watcher. Repeat builds must give byte-identical output.
 
 ## Map
 
 | Path | Role |
 |---|---|
-| `build/build.mjs` | Finds each `content/**/index.json`, reads each page's `style` (compiling `.scss` with Sass, loaded only when needed, with `build/sass/` on the load path, while checking, so Sass errors stop the build before anything is written), runs Pandoc per page, copies each page's `assets` beside it, copies `build/site/` to `output/site/`, passes the `siteroot` variable (such as `../`) to the template |
-| `build/word.lua` | Pandoc filter, in passes: `Styles` (Word styles become classes, plus the exact style name in `data-word-style` for page scripts and the Sass mixins), `Notes` (counts notes and warns; they stay Pandoc's plain end-of-page notes), `Blocks` (caption numbers, scroll wrappers), `TitlePage` (moves the intro into the `titlepage` metadata field) |
-| `build/sass/_page.scss` | Sass mixins for page stylesheets (`@use "page" as *;`): `section()` and `element()` by Word style name, `state()` for `Class()` states, `full-screen`, `centred-vertically`, `centred-horizontally`, `centred`, `text-band`. The only place page stylesheets' knowledge of Pandoc's markup lives. Build-time only |
+| `build/build.mjs` | Finds each `content/**/index.json`, reads each page's `style` (compiling `.scss` with Sass, loaded only when needed, with `build/sass/` on the load path, while checking, so Sass errors stop the build before anything is written), runs Pandoc per page, inlines the page's SVG images with `build/svg.mjs` (loading `@xmldom/xmldom` only when a page has one), copies each page's `assets` beside it, copies `build/site/` to `output/site/`, passes the `siteroot` variable (such as `../`) to the template |
+| `build/word.lua` | Pandoc filter, in passes: `Styles` (Word styles become classes, plus the exact style name in `data-word-style` for page scripts and the Sass mixins; SVG images get the private mark `data-svg-inline` for `svg.mjs`), `Notes` (counts notes and warns; they stay Pandoc's plain end-of-page notes), `Blocks` (caption numbers, scroll wrappers, `image-alone` on an image alone in its paragraph, for centring), `TitlePage` (moves the intro into the `titlepage` metadata field) |
+| `build/svg.mjs` | Inlines a page's SVG images after Pandoc has written it: finds each marked `<img>` in the exact form Pandoc writes, checks the extracted SVG against an allow-list (refusing, not cleaning, with one warning line), prefixes its IDs (`svg1-`, `svg2-`… by place on the page) and rewrites every reference, keeps each author ID in `data-svg-part`, adds `class="svg-image"` (plus the `<img>`'s classes), `role="img"` and the alt text as `aria-label`, and deletes media files whose every use was inlined |
+| `build/sass/_page.scss` | Sass mixins for page stylesheets (`@use "page" as *;`): `section()` and `element()` by Word style name, `state()` for `Class()` states, `full-screen`, `centred-vertically`, `centred-horizontally`, `centred`, `text-band`, `image-height()`. The only place page stylesheets' knowledge of Pandoc's markup lives. Build-time only |
 | `build/docx.lua` | Helpers shared by both Lua files for reading parts of the docx that Pandoc doesn't pass on (Tags, style names) |
 | `build/summary.lua` | Pandoc custom writer, run once more per page: title and subtitle as HTML and plain text, plus keywords from the docx Tags property via `pandoc.zip` |
 | `build/template.html` | Page structure, including the title page and scroll cue |
@@ -48,14 +49,14 @@ watcher. Repeat builds must give byte-identical output.
 | `content/index.json`, `content/home.docx` | The home page. `home.docx` is a placeholder until the user writes it |
 | `build/site/` | Shared files: `site.css`, `search.js` and self-hosted `fonts/` |
 | `build/site/search.js` | Home page search: fetches `search.json` on first keystroke, toggles `main.searching`, fills results from the `#search-result` template, keeps the query in `?q=` |
-| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. Unstyled parts are reached from styled ones: `SectionAfter()`, `SectionBefore()`, `Page.FirstSection()`, `Page.LastSection()`, and `Element({ type, index })` for tables, images, lists, paragraphs and table rows (`TYPES`). `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. `Animate()` moves properties from a fixed list (`PROPERTIES`) through a range. `Class()` gives members a named state in `data-page-state` while a range is active. An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included |
+| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. Unstyled parts are reached from styled ones: `SectionAfter()`, `SectionBefore()`, `Page.FirstSection()`, `Page.LastSection()`, and `Element({ type, index })` for tables, images, lists, paragraphs and table rows (`TYPES`). `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. `Animate()` moves properties from a fixed list (`PROPERTIES`) through a range. `Class()` gives members a named state in `data-page-state` while a range is active. `Part(name)` finds parts of inlined SVG images by author ID (`data-svg-part`). An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included |
 | `build/site/vendor/fuse-7.5.0/` | Fuse.js 7.5.0 (`fuse.min.mjs`, Apache 2.0 `LICENSE`), from the npm package. To upgrade, add a new versioned folder and change the import in `search.js` |
 | `build/site/vendor/gsap-3.15.1/` | GSAP 3.15.1 with ScrollTrigger: the five ES modules ScrollTrigger needs, copied unchanged from the npm package, plus `LICENSE.md` (GSAP's no-charge licence, terms at gsap.com). Imported only by `scroll.js`; never exposed to lesson scripts, because any public GSAP call becomes a compatibility burden. Use the ES modules, not `dist/`, whose builds put `gsap` and about 30 more names on `window`. To upgrade, add a new versioned folder and change the imports in `scroll.js` |
 | `content/test/` | Feature test page: formatting, styles, tables, images, notes |
 | `content/non-inferiority-trials/` | A real lesson |
 | `content/pin-demo/` | Temporary demo of `Pin()` with a drop zone, for checking on a phone. `?middle` holds the pin in the middle of the screen instead of at the bottom, to show the open issue with middle pins |
 | `content/animate-demo/` | Temporary demo of `Animate()` moving section backgrounds, for checking on a phone. Six scenes, each with its own Word heading style based on Heading 1 (`Gotcha Heading`, `Gentle Heading`, `Stronger Heading`, `Pan Heading`, `Texture Heading`, `Panel Heading`), styled with the Sass `section()` mixin and moved by `Animate()`: `cover` (the gotcha), the `auto 120%` and `auto 140%` recipes, a `cover` pan, a `px` texture and a column-width panel. A `Pinned Note` paragraph is held at the bottom of the screen and dropped after the Gentle scene. The style names were added to the docx's XML directly |
-| `content/the-story-so-far/` | An experiment: a plain lesson the user extends one feature at a time, to find where the features fall short. Its source is `content.docx`. A full-screen section (`Full Screen Section Marker`, styled in `the-story-so-far.scss`, with a debug outline for now). Its background is `parallax-markers.svg`, a test picture whose start, 50% and end markers show by eye whether the parallax (`auto 120%`, `backgroundY` from `100%` to `0%`) starts and ends on the section's edges, with the text on a full-screen-width `text-band`, then a plain Heading 1 section whose Table Grid table its script pins at the bottom of the screen and drops after the section, found with `SectionAfter()` and `Element({ type: "table", index: 0 })`. Its rows 1 and 2 are highlighted in turn with `Class("highlight", …)`, from when the top of the section's paragraph 1, then 2, reaches the middle of the screen, until the next one does or the section's bottom does (`state("highlight")` in the `.scss`). Then a final plain section, "The end", so the pin has somewhere to land |
+| `content/the-story-so-far/` | An experiment: a plain lesson the user extends one feature at a time, to find where the features fall short. Its source is `content.docx`. A full-screen section (`Full Screen Section Marker`, styled in `the-story-so-far.scss`, with a debug outline for now). Its background is `parallax-markers.svg`, a test picture whose start, 50% and end markers show by eye whether the parallax (`auto 120%`, `backgroundY` from `100%` to `0%`) starts and ends on the section's edges, with the text on a full-screen-width `text-band`, then a plain Heading 1 section whose Table Grid table its script pins at the bottom of the screen and drops after the section, found with `SectionAfter()` and `Element({ type: "table", index: 0 })`. Its rows 1 and 2 are highlighted in turn with `Class("highlight", …)`, from when the top of the section's paragraph 1, then 2, reaches the middle of the screen, until the next one does or the section's bottom does (`state("highlight")` in the `.scss`). Then an `Animated Images Section Marker` section ("Animated images!"): an SVG drawing (`followMe1`, `arrow1` with an arrowhead marker, `animateMe1`; the author's Inkscape original is `drawing.svg`, not an asset), inlined by the build, which the script pins at the bottom of the screen and drops after the section's last paragraph. Spec 2 will animate its parts. Then a final section in `End of Content Section Marker` ("The end"), full-screen and centred, so the pins have somewhere to land |
 | `output/` | Generated and committed. Never edit by hand |
 
 - The `master` branch holds the old 2019 Jekyll site. Never delete it.
@@ -262,27 +263,66 @@ These are agreed with the user:
     - **Reduced motion: deferred** (December 2026). Effects still run, since they're low-key
       by design. A note for readers who set `prefers-reduced-motion` was prototyped in
       `animate-demo` (`?note=a|b|c`) and judged not worth adding yet.
-    - **Later, out of scope:** several background layers; a 3D "crawl" (perspective) effect;
-      animating parts inside an SVG. That last one needs the build to intercept Pandoc's
-      `<img>` for SVGs, and anything inlined must be sanitised so no script reaches the page.
-      How to embed and name SVG parts is undecided. Parked (December 2026) with these options:
-      - Inline at build time: page CSS can style parts and output stays readable, but it needs
-        an allow-list sanitiser (script hides in `<script>`, `on*`, `javascript:` links,
-        `<foreignObject>`, `<animate>` setting `href`, external references), an XML parser
-        (hand-written, or an npm package if the user agrees to one), and care with IDs and `<style>` that
-        clash between SVGs sharing one document. Refusing any SVG with something outside the
-        allow-list, rather than cleaning it, keeps the sanitiser small.
-      - Same-origin `<object>`: IDs and styles stay isolated and the runtime can reach parts,
-        but scripts inside would run (so still sanitise) and page CSS can't style it.
-      - Fetched and inlined by the runtime: no build change, but sanitising moves to the
-        browser and parts appear only after a fetch.
+    - **Later, out of scope:** several background layers; a 3D "crawl" (perspective) effect.
+      Animating parts inside an SVG is spec 2, after `specs/svg-inlining-and-parts.md` (see
+      the SVG images decision): drawing a stroke, following a path, turning, pointing at
+      another part, stacked layers and time-driven playback.
+- **Images (agreed and built December 2026):** every image (`img`, `.svg-image`) fits the
+  column and is at most half the screen's height (`max-height: 50svh`, `50vh` fallback),
+  scaled in proportion (`width: auto` is what lets an inline `<svg>` narrow; without it the
+  `<svg>` keeps the column's width and its drawing shrinks inside it). Images narrower than
+  the column are centred: a figure's by `margin-inline: auto`; an image alone in its paragraph
+  by `text-align: center` on `p:has(> .image-alone)`, so the paragraph keeps its height. A page
+  overrides the cap with the Sass `image-height($max)` mixin (a length or `none`) inside
+  `section()` or `element()`. Measured at all six widths; on phones the column is the tighter
+  limit, so nothing changed there.
+- **SVG images (agreed and built December 2026, spec in `specs/svg-inlining-and-parts.md`):**
+  - **Inlined at build time,** every SVG image, since the build can't know which ones a script
+    uses. Not fetched at runtime (lookups would turn asynchronous and the page would shift).
+    The `<svg>` replaces the `<img>` in place, so figures, captions and `imageBlock()` work as
+    before. Serialised in its own form, not reformatted.
+  - **Refuse, don't clean:** an SVG failing the allow-list stays an `<img>` and the build warns
+    with the first reason (`warning: <docx>: media/imageN.svg not inlined: <reason>`); the
+    build doesn't fail. Allowed elements: `svg`, `g`, `defs`, `symbol`, `use`, `title`, `desc`,
+    shapes, `text`, `tspan`, `marker`, gradients, `stop`, `pattern`, `clipPath`, `mask`.
+    Refused besides: `on…` and `data-` attributes; namespaces other than SVG and XLink
+    (`xml:space`/`xml:lang` allowed, `xml:base` refused), so Inkscape's own format is refused;
+    prefixed SVG elements; links and `url(…)` not naming an ID in the same SVG (rewritten
+    `aria-labelledby`/`aria-describedby` too); `javascript:`, `vbscript:` and `data:` anywhere,
+    ignoring spaces and control characters; `image-set()`, `image()`, `src()`, `cross-fade()`,
+    `element()`, `expression()`; `@` and backslashes in `style`; DOCTYPEs, processing
+    instructions other than the XML declaration; duplicate IDs; over 1 MiB; anything xmldom
+    reports. Comments and CDATA are kept. No `<style>` element, since its rules would reach the
+    whole page; none of the real SVGs needs it.
+  - **`@xmldom/xmldom`** (MIT, no dependencies), the second npm dependency, agreed for this.
+    DOMPurify was rejected: it needs a DOM, so `jsdom`. Checked: its only `require`s are its own
+    files, and it never expands or fetches entities ("entity not found").
+  - **IDs** are prefixed `svgN-` by the image's place among the page's marked images, and every
+    reference rewritten, so drawings can't clash. An SVG whose prefixed ID would equal an ID
+    already on the page (a heading slug) is refused. The prefix is private.
+  - **`data-svg-part`** holds each author ID exactly: the naming hook for the runtime now and
+    a Sass mixin later. Every ID is a part, including editor-made ones (`svg1`, `layer1`).
+  - **No image panel** on inlined SVGs; PNGs and refused SVGs keep it. `test`'s Firefox logo
+    has a black wordmark, so it now barely shows, as expected.
+  - **The extracted file** is deleted once every use of it is inlined (and an empty `media/`
+    too), since nothing refers to it; a refused SVG keeps its file.
+  - **`Part(name)`, only on collections,** never `Page`, since part names belong to a drawing.
+    Members must be images (found by type, or by a style on the image's paragraph or figure)
+    or parts (`Part()` on a part searches inside it, so nested groups work). Other members, a
+    PNG ("is a PNG, not an SVG") and a refused SVG ("an SVG the build couldn't inline; see the
+    build's warnings") are `console.error`s. **Empty results warn,** listing up to 12 of the
+    image's names, unlike other chained lookups, because part names are easy to mistype.
+    Labels: `part followMe1 in image #1 in Animated Images Section Marker #1`. `Log()`,
+    `Class()` and triggers anchored on parts work; `Pin()`, `Animate()` and a drop zone next
+    to a part are errors.
 - **Page stylesheets (agreed and built December 2026):** a page's `style` may be plain
   CSS or Sass, so stylesheets can name parts of a lesson by Word style name, as scripts do,
   without depending on Pandoc's markup.
   - **One field, by extension:** `style` stays a single field. `.css` is inlined unchanged and
     `.scss` is compiled. Plain CSS stays fully supported.
   - **Sass** comes from the `sass` npm package, pinned to an exact version. It is the
-    project's first npm dependency, agreed as a major library. The "no npm dependencies" rule
+    project's first npm dependency, agreed as a major library (the second is `@xmldom/xmldom`,
+    for SVG images). The "no npm dependencies" rule
     exists to prevent dependency soup, so never add another package without asking.
   - **Mixins** live in a build-time library (`build/sass/`) that isn't copied to `output/`:
     - `section(name)` takes a block of rules for every section whose heading has that Word
@@ -310,12 +350,15 @@ These are agreed with the user:
         first child and the bottom margin of the last, three levels down, because the
         section now contains its children's margins (a list's last item has a paragraph
         with its own margin). Measured exact to 0.1px at all six widths.
-      - `centred-horizontally` centres each line of text, captions included, and images and
-        tables narrower than the column. Table cells stay left-aligned. Top-level lists are
+      - `centred-horizontally` centres each line of text, captions included, and tables
+        narrower than the column (images are centred site-wide). Table cells stay left-aligned. Top-level lists are
         centred as a block (`fit-content`) with left-aligned items, so markers line up;
         sublists keep their usual indent. Markers inside centred lines were tried and
         rejected: each item's text is a `<p>`, so the marker sat on a line of its own.
       - `centred` does both, written out in full so the section's rule appears once.
+    - `image-height($max)` sets the image height cap (see the Images decision). Inside
+      `section()` or `element()` only, since images have no Word style; an `svh` value gets a
+      `vh` fallback.
     - Sass prints a one-word name without quotes (`[data-word-style=Diagram]`), which matches
       the same elements. Quotes and backslashes in names are escaped correctly.
   - **`data-word-style`** becomes the shared naming hook for the runtime and the mixins, no
@@ -340,6 +383,22 @@ Open issues:
   inside the band. Undecided: leave it; indent the cells of a highlighted row (the text would
   shift as the highlight arrives, not advised); or extend the band about 0.5rem past both
   sides of the column with a box-shadow, so the text stays put.
+- **Ranges on parts of a held drawing** (December 2026, for spec 2): ScrollTrigger measures
+  anchors with pins put back, so a range anchored on a part of a pinned image runs where the
+  part would be unheld, not where it is on screen. Seen in `the-story-so-far`: `followMe1`'s
+  "middle of the screen" range ran while it sat below the middle. Spec 2 must choose: anchor
+  on the text scrolling past, or make the runtime allow for the pin.
+- **A part's box is its geometry** (`getBoundingClientRect()`), without stroke or markers, so
+  a horizontal line (`arrow1`) has no height and a default range on it is a single point.
+- **Linked rather than embedded images** (December 2026, idea, untested): Word rewrites an
+  embedded SVG and loses things (Inkscape's `fill:context-stroke` arrowheads turn black).
+  Linking the original file might avoid that, but Word on a Mac may store absolute
+  `file:///` paths, Pandoc's handling of linked pictures is unknown, and Inkscape's own
+  format would be refused, so the build would need to strip a known list of editor metadata
+  (an exception to refuse-don't-clean) or authors save as Plain SVG. Embedded must keep
+  working. Try one linked SVG in a scratch docx first; then its own small spec.
+- Safari's sizing of inline `<svg>` with `width: auto; height: auto` is unchecked (Chromium
+  keeps the `viewBox` ratio); the user has no iPhone.
 
 ## Gotchas
 
@@ -453,6 +512,18 @@ Open issues:
 - **Positioned elements in scroll wrappers:** an absolutely positioned element inside an
   `overflow-x: auto` wrapper escapes it unless the wrapper is positioned.
 - **Word temporary files:** `~$*` and `~WRL*.tmp` are git-ignored and must never trigger builds.
+- **Pandoc's `<img>`:** attributes come in a fixed order, `src`, `title`, `class`, then
+  key-values (`data-svg-inline=""`), then `alt`. `svg.mjs` matches exactly that and stops the
+  build if a marked image doesn't match. The same media file is shared by every use of one
+  picture in a docx.
+- **Lua filters:** changes to an element are kept only if the function returns it; returning
+  `nil` keeps the original (why `Blocks.Para` returns the paragraph after marking an image).
+- **xmldom** reports undefined entities and malformed XML, but parses a DOCTYPE and processing
+  instructions silently, so `svg.mjs` checks the document's nodes itself.
+- **Every page already has an inline `<svg>`:** the scroll-cue chevron. Select inlined images
+  by `.svg-image`, never bare `svg`.
+- **Word drops `fill:context-stroke`** from SVG markers, turning Inkscape's arrowheads black
+  (in Word too). Authors give markers an explicit fill.
 
 ## Testing
 
@@ -478,7 +549,7 @@ Open issues:
    - Rebuild a page only when the hash of its inputs changes: the docx, CSS or Sass, JS,
      `index.json`, the template, the filter and the Pandoc version. For a `.scss` page, also
      the Sass version, `build/sass/` and any partials it uses (Sass's `loadedUrls` lists
-     them). `build/site/` is copied, not
+     them). For a page with SVG images, also the `@xmldom/xmldom` version and `build/svg.mjs`. `build/site/` is copied, not
      hashed per page.
    - Delete output from pages that have been removed or renamed, and assets removed from
      `assets`.
@@ -523,7 +594,16 @@ Open issues:
      Animations on the same range as a pin come through `Animate()` too: pass the same
      `{ start, end }` or trigger. Next for animation: more properties when a lesson needs
      them.
-   - Later: several background layers, a 3D crawl, and animating parts inside SVGs.
+   - Done (December 2026, spec in `specs/svg-inlining-and-parts.md`): SVG images inlined at
+     build time with refuse-don't-clean checks, prefixed IDs and `data-svg-part`; `Part()`;
+     image lookups recognising inlined SVGs; the site-wide image height cap, centring and
+     `image-height()`; `the-story-so-far`'s drawing pinned and dropped. Tested: 17 hostile SVGs
+     through the real build and the browser (no requests left the page, no `on…`, no scripts),
+     clashing IDs, every `Part()` message, states and triggers on parts at all six widths, the
+     pin exact at all six widths, byte-identical rebuilds, `npm ci` from a clean copy.
+   - Next: spec 2, animating SVG parts (see the open issues on ranges in held drawings and
+     part boxes).
+   - Later: several background layers and a 3D crawl.
    - Open: middle pins (`"ecenter vcenter"`) work poorly with drop zones, since they hide the
      text beneath them before they start (see the design decision); whether pins with `end`
      should close up their place too; jitter on phones, if it
