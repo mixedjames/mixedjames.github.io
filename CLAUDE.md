@@ -472,6 +472,9 @@ Open issues:
      again with `the-story-so-far`'s table pin (December 2026), and left out of scope there.
      It is related to the address bar gotcha, where the user chose stable ranges over
      re-measuring.
-   - Open: ranges near the end of a page may never finish. Extra space at the end of the page
-     is a possible fix, and a design decision for the user.
+   - Open: ranges near the end of a page may never finish. The user's likely direction
+     (December 2026) is a mix of two things, not yet designed:
+     - forced extra space at the end of every page;
+     - a guideline that lessons end with a full-screen, non-animated section, which suits a
+       summary or conclusion anyway.
 6. **Later:** contents pages.
