@@ -27,3 +27,12 @@ table.Element({ type: "row", index: 2 }).Class("highlight", {
   start: paragraphAtMiddle(2),
   end: { anchor: tableSection, edges: "ebottom vcenter" },
 });
+
+// The full-screen section's background moves from 100% to 0%, at about 0.9 of the text's
+// speed, while the section is on screen: from its top reaching the bottom of the screen to its bottom passing the top.
+// The picture is set in the page's stylesheet; this only moves it.
+Page.Section("Full Screen Section Marker").Animate({
+  start: "etop vbottom",
+  end: "ebottom vtop",
+  backgroundY: ["100%", "0%"],
+});

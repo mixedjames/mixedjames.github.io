@@ -13,9 +13,21 @@
   // need this too, move it into the `full-screen` mixin.
   padding-block: 3rem;
 
+  // A parallax background, moved by the page's script from 100% to 0% while the section is on
+  // screen. The README's recipe: a picture taller than the section, so it moves at about 0.9
+  // of the text's speed. Not `cover`, which can't move on a phone.
+  // DEBUG: parallax-markers.svg is a test picture with markers that show where the movement
+  // starts and ends, for checking it by eye on different screens.
+  background-image: url(parallax-markers.svg);
+  background-size: auto 120%;
+  background-position-x: center;
+
+  // A solid band behind the text, the full width of the screen, so it stays readable over the
+  // moving picture.
+  @include text-band(var(--paper));
+
   // DEBUG: shows the section's extents. Remove once the layout is settled. An outline takes
   // no space, so it changes nothing that's measured.
-  background: var(--field);
   outline: 1px dashed var(--muted);
   outline-offset: -1px;
 }

@@ -184,6 +184,7 @@ These go inside a `section()`:
 | `centred-vertically` | Centres the content up and down within the section. It only shows when the section is taller than its content, as with `full-screen`. |
 | `centred-horizontally` | Centres each line of text, including captions, and images and tables narrower than the column. Table cells stay left-aligned. A list is centred as a block, with its items left-aligned so the numbers or bullets line up. |
 | `centred` | Both kinds of centring. |
+| `text-band(colour, padding)` | A solid band of `colour` behind the content, the full width of the screen, so text stays readable over a background picture. It reaches `padding` (default `1.5rem`) above the first block and below the last, and takes no space, so nothing moves. Spaces between blocks of more than twice `padding` show the picture through. |
 
 ```scss
 @include section("Chapter Opener") {
@@ -510,12 +511,15 @@ and move it from top to bottom:
 Page.Section("Kidney Scene").Animate({
   start: "etop vbottom",
   end: "ebottom vtop",
-  backgroundY: ["0%", "100%"],
+  backgroundY: ["100%", "0%"],
 });
 ```
 
-The picture then moves at about 0.9 of the text's speed, at every screen width. `auto 140%`
-gives about 0.8. List the picture in `assets` in `index.json`.
+The picture then moves at about 0.9 of the text's speed, so it seems further away than the
+text. `auto 140%` gives about 0.8. Moving from `0%` to `100%` instead makes the picture move
+faster than the text (about 1.1), as if nearer. To keep the text readable without darkening the
+whole picture, put a solid band behind it with `@include text-band(var(--paper));`. List the
+picture in `assets` in `index.json`.
 
 - **Don't use `background-size: cover`.** It sizes the picture to fit the section exactly in
   one direction, and a percentage position can't move it in that direction. Which direction

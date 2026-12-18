@@ -159,6 +159,35 @@
   }
 }
 
+// A solid band behind the section's content, the full width of the screen, so text stays
+// readable over a background picture. The band reaches $padding above the first block and
+// below the last.
+//
+//   @include section("Kidney Scene") { @include text-band(var(--paper)); }
+//   → main section[data-word-style="Kidney Scene"] > * {
+//       border-image-source: conic-gradient(var(--paper) 0 0);
+//       border-image-slice: 0 fill;
+//       border-image-width: 0;
+//       border-image-outset: 1.5rem 100vw;
+//     }
+//
+// The section has no block around its content, so each child paints its own piece of the
+// band: a border-image that fills the child and reaches out to the screen's edges, and
+// $padding up and down. Longhands, because Sass would read the shorthand's slashes as
+// division. The outset paints outside the box without taking space, so nothing
+// moves and the page doesn't scroll sideways. Neighbouring pieces overlap across the space
+// between blocks, so the band is unbroken where that space is at most twice $padding (3rem by
+// default; every margin in site.css is smaller). A larger space shows the picture through.
+// The band runs to the screen's edges even in a column-width section.
+@mixin text-band($colour, $padding: 1.5rem) {
+  > * {
+    border-image-source: conic-gradient($colour 0 0);
+    border-image-slice: 0 fill;
+    border-image-width: 0;
+    border-image-outset: $padding 100vw;
+  }
+}
+
 // Centres the content both ways: centred-vertically and centred-horizontally together.
 // Written out rather than including both, which would repeat the section's rule in the CSS.
 @mixin centred {

@@ -39,7 +39,7 @@ watcher. Repeat builds must give byte-identical output.
 |---|---|
 | `build/build.mjs` | Finds each `content/**/index.json`, reads each page's `style` (compiling `.scss` with Sass, loaded only when needed, with `build/sass/` on the load path, while checking, so Sass errors stop the build before anything is written), runs Pandoc per page, copies each page's `assets` beside it, copies `build/site/` to `output/site/`, passes the `siteroot` variable (such as `../`) to the template |
 | `build/word.lua` | Pandoc filter, in passes: `Styles` (Word styles become classes, plus the exact style name in `data-word-style` for page scripts and the Sass mixins), `Notes` (counts notes and warns; they stay Pandoc's plain end-of-page notes), `Blocks` (caption numbers, scroll wrappers), `TitlePage` (moves the intro into the `titlepage` metadata field) |
-| `build/sass/_page.scss` | Sass mixins for page stylesheets (`@use "page" as *;`): `section()` and `element()` by Word style name, `state()` for `Class()` states, `full-screen`, `centred-vertically`, `centred-horizontally`, `centred`. The only place page stylesheets' knowledge of Pandoc's markup lives. Build-time only |
+| `build/sass/_page.scss` | Sass mixins for page stylesheets (`@use "page" as *;`): `section()` and `element()` by Word style name, `state()` for `Class()` states, `full-screen`, `centred-vertically`, `centred-horizontally`, `centred`, `text-band`. The only place page stylesheets' knowledge of Pandoc's markup lives. Build-time only |
 | `build/docx.lua` | Helpers shared by both Lua files for reading parts of the docx that Pandoc doesn't pass on (Tags, style names) |
 | `build/summary.lua` | Pandoc custom writer, run once more per page: title and subtitle as HTML and plain text, plus keywords from the docx Tags property via `pandoc.zip` |
 | `build/template.html` | Page structure, including the title page and scroll cue |
@@ -55,7 +55,7 @@ watcher. Repeat builds must give byte-identical output.
 | `content/non-inferiority-trials/` | A real lesson |
 | `content/pin-demo/` | Temporary demo of `Pin()` with a drop zone, for checking on a phone. `?middle` holds the pin in the middle of the screen instead of at the bottom, to show the open issue with middle pins |
 | `content/animate-demo/` | Temporary demo of `Animate()` moving section backgrounds, for checking on a phone. Six scenes, each with its own Word heading style based on Heading 1 (`Gotcha Heading`, `Gentle Heading`, `Stronger Heading`, `Pan Heading`, `Texture Heading`, `Panel Heading`), styled with the Sass `section()` mixin and moved by `Animate()`: `cover` (the gotcha), the `auto 120%` and `auto 140%` recipes, a `cover` pan, a `px` texture and a column-width panel. A `Pinned Note` paragraph is held at the bottom of the screen and dropped after the Gentle scene. The style names were added to the docx's XML directly |
-| `content/the-story-so-far/` | An experiment: a plain lesson the user extends one feature at a time, to find where the features fall short. Its source is `content.docx`. A full-screen section (`Full Screen Section Marker`, styled in `the-story-so-far.scss`, with a debug background and outline for now), then a plain Heading 1 section whose Table Grid table its script pins at the bottom of the screen and drops after the section, found with `SectionAfter()` and `Element({ type: "table", index: 0 })`. Its rows 1 and 2 are highlighted in turn with `Class("highlight", …)`, from when the top of the section's paragraph 1, then 2, reaches the middle of the screen, until the next one does or the section's bottom does (`state("highlight")` in the `.scss`). Then a final plain section, "The end", so the pin has somewhere to land |
+| `content/the-story-so-far/` | An experiment: a plain lesson the user extends one feature at a time, to find where the features fall short. Its source is `content.docx`. A full-screen section (`Full Screen Section Marker`, styled in `the-story-so-far.scss`, with a debug outline for now). Its background is `parallax-markers.svg`, a test picture whose start, 50% and end markers show by eye whether the parallax (`auto 120%`, `backgroundY` from `100%` to `0%`) starts and ends on the section's edges, with the text on a full-screen-width `text-band`, then a plain Heading 1 section whose Table Grid table its script pins at the bottom of the screen and drops after the section, found with `SectionAfter()` and `Element({ type: "table", index: 0 })`. Its rows 1 and 2 are highlighted in turn with `Class("highlight", …)`, from when the top of the section's paragraph 1, then 2, reaches the middle of the screen, until the next one does or the section's bottom does (`state("highlight")` in the `.scss`). Then a final plain section, "The end", so the pin has somewhere to land |
 | `output/` | Generated and committed. Never edit by hand |
 
 - The `master` branch holds the old 2019 Jekyll site. Never delete it.
@@ -243,9 +243,12 @@ These are agreed with the user:
       that is depends on the screen's shape. Measured in `animate-demo` with a 3:2 picture
       and the user's phone confirmed: on a phone, vertical movement does nothing and a
       horizontal pan races (80px per 100px scrolled); at 1440px it is the reverse. The
-      recipe is `background-size: auto 120%` with `backgroundY` from `0%` to `100%`: the
-      background moves at 0.88–0.90 of the text's speed at every width (`auto 140%` gives
-      0.76–0.81). It leaves a repeating seam if a section is wider than about 1.9 times its
+      recipe is `background-size: auto 120%` with `backgroundY` from `100%` to `0%`: the
+      background moves at about 0.9 of the text's speed, so it seems further away (`auto 140%`
+      gives about 0.8). The other way, `0%` to `100%`, gives about 1.1: until December 2026
+      the docs and `animate-demo` wrongly gave that direction for 0.9, and the user chose 0.9.
+      The speed is `1 ± (size − 100%) × H / (V + H)` for a section of height H and screen
+      height V, so exactly 0.9 only for a one-screen section. It leaves a repeating seam if a section is wider than about 1.9 times its
       height (for a 3:2 picture). Tiling textures can move by `px` at any size. On a phone,
       only about a sixth of a landscape picture's width shows, whatever the recipe.
     - **Performance is acceptable:** animating `background-position` repaints the element
@@ -293,6 +296,13 @@ These are agreed with the user:
     - `full-screen` makes a section at least one screen tall, and taller if its content
       needs it, using the title page's rules (`border-box`, `100vh`, then `100svh`). It
       doesn't centre.
+    - `text-band(colour, padding: 1.5rem)` puts a solid band behind a section's content, the
+      full width of the screen, to keep text readable over a moving picture (December 2026,
+      tried in `the-story-so-far`). Each child gets a filling `border-image` outset to
+      `100vw` sideways and `padding` up and down: ink overflow, so it takes no space and the
+      page doesn't scroll sideways. Pieces overlap across gaps up to twice `padding`; larger
+      gaps show the picture through. It reaches the screen's edges even in a column-width
+      section. Measured solid at all six widths.
     - Centring is separate from `full-screen`, in three mixins:
       - `centred-vertically` centres the content within the section's height, using
         `align-content: center` on the ordinary block (Baseline 2024), not flexbox, which
