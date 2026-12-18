@@ -294,7 +294,7 @@ These are agreed with the user:
   - **Live geometry for follow and pointAt:** path points, a target's centre and which way the
     part faces are measured as they are now, from screen matrices relative to the drawing (the
     pin cancels out), so a follower stays on a path whose group moves. Rotation inside a
-    rotated, uniformly scaled group is exact; skewed or unevenly scaled groups aren't
+    rotated, uniformly scaled group is exact; skewed, unevenly scaled or mirrored (negative scale) groups aren't
     supported (documented).
   - **`follow`:** `path` (one part of the same drawing with a length, not itself), `along`
     (fractions of length, default `[0, 1]`, jumping gaps between subpaths), `orient` (`true` or

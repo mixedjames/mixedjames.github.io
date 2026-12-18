@@ -808,7 +808,8 @@ arrow.Animate({ start: atMiddle(3), end: atMiddle(4), x: [0, 3], y: [0, -3] });
 
 Not supported for now: following a line that is moving along its own path, eases on
 animations that follow scrolling, groups that are skewed or stretched more one way than the
-other (turns inside them come out wrong), and reduced motion.
+other, or mirrored (flipped, as some editors do with a negative scale), since turns inside them
+come out wrong, and reduced motion.
 
 [`content/the-story-so-far/`](content/the-story-so-far/) has an arrow draw a rectangle over
 time, as if it were the pen: the line's `draw` and the arrow's `follow` share the same start,
