@@ -293,6 +293,11 @@ Open issues:
 
 - At 360px, "Acid–base balance" breaks after the en dash.
 - Hyphenation is frequent on phones.
+- A highlighted table row's band (`the-story-so-far`, December 2026) starts exactly at the
+  left edge of the row's text, because cells have no left padding, so the text has no inset
+  inside the band. Undecided: leave it; indent the cells of a highlighted row (the text would
+  shift as the highlight arrives, not advised); or extend the band about 0.5rem past both
+  sides of the column with a box-shadow, so the text stays put.
 
 ## Gotchas
 

@@ -1,9 +1,29 @@
 // The section after the full-screen one: the table section, which has no style of its own.
 const tableSection = Page.Section("Full Screen Section Marker").SectionAfter();
+const table = tableSection.Element({ type: "table", index: 0 });
 
 // Its table is held at the bottom of the screen from when its bottom first reaches the bottom
 // of the screen, while the section's text scrolls past, then lands at the end of the section.
-tableSection.Element({ type: "table", index: 0 }).Pin({
+table.Pin({
   start: "ebottom vbottom",
   drop: { after: tableSection },
+});
+
+// The point where the top of one of the section's paragraphs reaches the middle of the
+// screen. Paragraphs count from 0: 1 is "Lorem ipsum…", 2 is "Mauris elementum…".
+const paragraphAtMiddle = (index) => ({
+  anchor: tableSection.Element({ type: "paragraph", index }),
+  edges: "etop vcenter",
+});
+
+// As the text scrolls past the held table, each row is highlighted in turn. Rows count from 0,
+// the header row, so 1 is "Row heading 1". The second highlight ends as the bottom of the
+// section reaches the middle of the screen.
+table.Element({ type: "row", index: 1 }).Class("highlight", {
+  start: paragraphAtMiddle(1),
+  end: paragraphAtMiddle(2),
+});
+table.Element({ type: "row", index: 2 }).Class("highlight", {
+  start: paragraphAtMiddle(2),
+  end: { anchor: tableSection, edges: "ebottom vcenter" },
 });

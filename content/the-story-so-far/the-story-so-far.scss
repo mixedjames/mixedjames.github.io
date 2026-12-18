@@ -19,3 +19,8 @@
   outline: 1px dashed var(--muted);
   outline-offset: -1px;
 }
+
+/* A table row the page's script highlights as the text about it scrolls past. */
+@include state("highlight") {
+  background: var(--field);
+}

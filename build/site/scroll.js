@@ -15,8 +15,13 @@
 //
 // SectionAfter() and SectionBefore() find the next or previous section at the same level, and
 // Page.FirstSection() and Page.LastSection() the first and last Heading 1 sections. Element()
-// with { type, index } finds tables, images or lists: index counts from 0 within each member,
-// and -1 is the last. Without index, it finds every one.
+// with { type, index } finds tables, images, lists, paragraphs or table rows: index counts
+// from 0 within each member, and -1 is the last. Without index, it finds every one. A
+// paragraph is one of body text, styled or not, outside the title page, lists, tables and
+// figures, and not only an image or a display equation. Rows count as in Word, so a table's
+// header row is index 0:
+//
+//   tableSection.Element({ type: "table", index: 0 }).Element({ type: "row", index: 1 });
 //
 // Every lookup returns a collection, which may be empty but is never null, so a chain always
 // runs to the end. Actions apply to each member of a collection separately, and return the
@@ -67,6 +72,13 @@
 //     backgroundY: ["0%", "100%"],
 //   });
 //
+// Class() gives each member a named state while the reader is in its range, and takes it away
+// before and after, scrolling either way. The page's stylesheet decides how the state looks,
+// with the Sass state() mixin, or [data-page-state~="highlight"] in plain CSS:
+//
+//   const table = tableSection.Element({ type: "table", index: 0 });
+//   table.Element({ type: "row", index: 1 }).Class("highlight", { start, end });
+//
 // The default edges are "etop vcenter" to "ebottom vcenter": while the middle of the viewport
 // is over the anchor.
 //
@@ -103,6 +115,10 @@ const DROP = "data-page-drop";
 // Marks the empty block after a pin with a drop zone that closes up the pin's own place.
 // site.css styles it.
 const CLOSER = "data-page-closer";
+
+// Holds the names Class() has set on an element, separated by spaces, such as "highlight".
+// A page's stylesheet styles them with the Sass state() mixin, or [data-page-state~="highlight"].
+const STATE = "data-page-state";
 
 // With ?scrolldebug, marks the whole page, so site.css can outline drop zones.
 if (DEBUG) {
@@ -219,17 +235,13 @@ function holdsOnly(parent, child) {
   );
 }
 
-// The block that is only this image: its figure, with the caption, or the paragraph that holds
-// nothing else, and any block around that holding nothing else, such as the one that carries a
-// paragraph style. Returns null for an image inside a line of text.
-function imageBlock(image) {
-  let block = image.parentElement;
-  if (!(block.localName === "figure" || (block.localName === "p" && holdsOnly(block, image)))) {
-    return null;
-  }
+// The outermost block around this one that holds nothing else: the <div> that carries a
+// paragraph style, or a quote and the <div> that carries its style. A reader sees them as one
+// thing, so they are found as one.
+function outerBlock(block) {
   // GSAP's pin wrapper holds only its pin, but isn't part of the lesson.
   while (
-    block.parentElement.localName === "div" &&
+    ["div", "blockquote"].includes(block.parentElement.localName) &&
     !block.parentElement.classList.contains("pin-spacer") &&
     holdsOnly(block.parentElement, block)
   ) {
@@ -238,8 +250,43 @@ function imageBlock(image) {
   return block;
 }
 
+// True for a paragraph that is only an image, which is found as an image instead.
+function isImageOnly(paragraph) {
+  return holdsOnly(paragraph, paragraph.querySelector(":scope > img"));
+}
+
+// True for a paragraph that is only a display equation. A reader sees an equation, not text.
+function isEquationOnly(paragraph) {
+  return holdsOnly(paragraph, paragraph.querySelector(':scope > math[display="block"]'));
+}
+
+// The block that is only this image: its figure, with the caption, or the paragraph that holds
+// nothing else, and any block around that holding nothing else. Returns null for an image
+// inside a line of text.
+function imageBlock(image) {
+  const block = image.parentElement;
+  if (!(block.localName === "figure" || (block.localName === "p" && isImageOnly(block)))) {
+    return null;
+  }
+  return outerBlock(block);
+}
+
+// A paragraph of the lesson's body text, styled or not. Paragraphs in the title page, a list,
+// a table or a figure are parts of those, captions included. A paragraph that is only an image
+// is an image, and one that is only a display equation is an equation.
+function isBodyParagraph(paragraph) {
+  return (
+    inLesson(paragraph) &&
+    paragraph.closest(".title-page, li, figure, table") === null &&
+    !isImageOnly(paragraph) &&
+    !isEquationOnly(paragraph)
+  );
+}
+
 // Each kind, and how to find every one in the lesson, in document order. A table is found as
-// its <table>, which carries its style name; partNode() turns it into its wrapper.
+// its <table>, which carries its style name; partNode() turns it into its wrapper. A paragraph
+// is found as the block that is only it, so a styled paragraph is the <div> with its style
+// name, and counts once.
 const TYPES = Object.freeze({
   table: () =>
     [...document.querySelectorAll("main table")].filter((node) => inLesson(node) && !inTable(node)),
@@ -255,6 +302,14 @@ const TYPES = Object.freeze({
     [...document.querySelectorAll("main ul, main ol")].filter(
       (node) => inLesson(node) && !inTable(node) && node.parentElement.closest("ul, ol") === null
     ),
+  paragraph: () => [...document.querySelectorAll("main p")].filter(isBodyParagraph).map(outerBlock),
+  // Every row as the author sees rows in Word, so a header row counts, as index 0. Rows of a
+  // table nested in a cell belong to that table, which isn't found on its own.
+  row: () =>
+    [...document.querySelectorAll("main tr")].filter((node) => {
+      const table = node.closest("table");
+      return inLesson(table) && !inTable(table);
+    }),
 });
 
 const TYPE_KEYS = ["type", "index"];
@@ -306,6 +361,11 @@ function parseType(options) {
   return ok ? { type: options.type, index: options.index } : null;
 }
 
+// What Page.Element()'s warning adds for a kind, when it found nothing.
+const TYPE_NOTES = Object.freeze({
+  row: " Rows count from each table's first row, its header row included, which is index 0.",
+});
+
 // Members of a kind, counted within each member of the scope separately, or across the whole
 // lesson without a scope. With an index, only that one of each: 0 is the first, -1 the last.
 // An index past the end gives nothing for that scope member. Unstyled members are labelled by
@@ -350,7 +410,8 @@ function pageTyped(options) {
     const shown = spec.index === undefined ? "" : `, index: ${spec.index}`;
     console_.warn(
       `Page.Element({ type: ${JSON.stringify(spec.type)}${shown} }) found nothing. ` +
-        `This page has ${count || "no"} ${spec.type}${count === 1 ? "" : "s"}.`
+        `This page has ${count || "no"} ${spec.type}${count === 1 ? "" : "s"}.` +
+        (TYPE_NOTES[spec.type] ?? "")
     );
   }
   return new Collection(found);
@@ -735,6 +796,47 @@ function parseProperties(who, options) {
   return properties;
 }
 
+// States
+
+// A state name is one CSS identifier: letters, digits, hyphens and underscores, not starting
+// with a digit or a hyphen and a digit, as a class name would be.
+const STATE_NAME = /^-?[A-Za-z_][A-Za-z0-9_-]*$/;
+
+// How many active ranges hold each state on each element, by node, then by name. Two ranges
+// with the same name on one element may overlap: the name stays until neither holds it.
+const stateCounts = new WeakMap();
+
+// Adds one hold on a state name to a node, setting the name when it is the first.
+function holdState(node, name) {
+  const counts = stateCounts.get(node) ?? new Map();
+  stateCounts.set(node, counts);
+  const count = (counts.get(name) ?? 0) + 1;
+  counts.set(name, count);
+  if (count === 1) {
+    const names = (node.getAttribute(STATE) ?? "").split(" ").filter(Boolean);
+    node.setAttribute(STATE, [...names, name].join(" "));
+  }
+}
+
+// Removes one hold on a state name from a node, removing the name when it was the last, and
+// the attribute when no name is left.
+function releaseState(node, name) {
+  const counts = stateCounts.get(node);
+  const count = (counts?.get(name) ?? 0) - 1;
+  if (count < 0) {
+    return;
+  }
+  counts.set(name, count);
+  if (count === 0) {
+    const names = node.getAttribute(STATE).split(" ").filter((n) => n && n !== name);
+    if (names.length > 0) {
+      node.setAttribute(STATE, names.join(" "));
+    } else {
+      node.removeAttribute(STATE);
+    }
+  }
+}
+
 // Watching
 
 const BEFORE = 0;
@@ -922,7 +1024,8 @@ class Collection {
   }
 
   // Elements in the named style inside any member of this collection. With { type, index },
-  // tables, images or lists, styled or not, counted within each member separately.
+  // tables, images, lists, paragraphs or rows, styled or not, counted within each member
+  // separately.
   Element(name) {
     if (isOptions(name)) {
       const spec = parseType(name);
@@ -949,14 +1052,15 @@ class Collection {
   }
 
   // Gives each member its own trigger, anchored on the member unless an end names another
-  // anchor, and returns the triggers. Returns none if the options can't be used.
-  #triggers(action, options) {
+  // anchor, and returns the triggers. Returns none if the options can't be used. verb says what
+  // the action does, for the message when there are no members.
+  #triggers(action, options, verb = action.toLowerCase()) {
     const ends = parseEnds(`${action}()`, options, false);
     if (!ends) {
       return [];
     }
     if (this.#members.length === 0) {
-      console_.log(`${action}: nothing to ${action.toLowerCase()}`);
+      console_.log(`${action}: nothing to ${verb}`);
     }
     const anchor = (end, member) => ({ ...end, member: end.member ?? member });
     return this.#members.map((member) => {
@@ -1057,12 +1161,14 @@ class Collection {
     }
     this.#members.forEach((member, i) => {
       // Checked before the trigger is made, which may add a drop zone to the page.
-      if (member.node.localName === "section" || member.node.localName === "span") {
-        const kind = member.node.localName === "section" ? "a section" : "a character style";
-        console_.error(
-          `Pin(): ${member.label} is ${kind}, which can't be pinned, so it isn't. ` +
-            `Pin an element, such as a paragraph or table, instead`
-        );
+      const unpinnable = {
+        section: ["a section", "Pin an element, such as a paragraph or table, instead"],
+        span: ["a character style", "Pin an element, such as a paragraph or table, instead"],
+        tr: ["a table row", "Pin its table instead"],
+      };
+      if (Object.hasOwn(unpinnable, member.node.localName)) {
+        const [kind, instead] = unpinnable[member.node.localName];
+        console_.error(`Pin(): ${member.label} is ${kind}, which can't be pinned, so it isn't. ${instead}`);
         return;
       }
       const trigger = triggerFor(member, i);
@@ -1187,6 +1293,59 @@ class Collection {
         `Animate ${member.label}`,
         ends,
         { enter() {}, leave() {}, progress: (value) => tween.progress(value) },
+        warnerOf(trigger)
+      );
+    });
+    return this;
+  }
+
+  // Gives each member a named state while the reader is in its range, and takes it away before
+  // and after, scrolling either way. The page's stylesheet decides how the state looks; this
+  // only says when it applies:
+  //
+  //   table.Element({ type: "row", index: 1 }).Class("highlight", { start, end });
+  //
+  // and in the page's Sass, @include state("highlight") { background: var(--field); }.
+  //
+  // The range is a trigger made by Page.Trigger(), shared by every member, or { start, end }
+  // as for Log(), with each member as the default anchor. The name is one CSS identifier. It
+  // is kept apart from class names, so it never clashes with the site's own. Ranges with the
+  // same name on one element may overlap: the state stays while any of them is active.
+  Class(name, options = {}) {
+    const who = "Class()";
+    if (typeof name !== "string" || !STATE_NAME.test(name)) {
+      console_.error(
+        `${who}: the name must be one word of letters, digits, hyphens or underscores, not ` +
+          `starting with a digit, such as Class("highlight", { start, end }), not ` +
+          `${String(JSON.stringify(name))}, so nothing changes`
+      );
+      return this;
+    }
+    let triggerFor;
+    if (options instanceof Trigger) {
+      if (this.#members.length === 0) {
+        console_.log("Class: nothing to give a state");
+      }
+      triggerFor = () => options;
+    } else {
+      const triggers = this.#triggers("Class", options, "give a state");
+      triggerFor = (member, i) => triggers[i] ?? null;
+    }
+    this.#members.forEach((member, i) => {
+      const trigger = triggerFor(member, i);
+      const ends = trigger && endsOf(trigger);
+      if (!ends) {
+        return;
+      }
+      const node = member.node;
+      watch(
+        `Class ${name} ${member.label}`,
+        ends,
+        {
+          enter: () => holdState(node, name),
+          leave: () => releaseState(node, name),
+          progress() {},
+        },
         warnerOf(trigger)
       );
     });

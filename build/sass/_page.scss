@@ -65,6 +65,34 @@
   }
 }
 
+// Everything a page script has given this state with Class(), while the reader is in its
+// range, such as a table row it highlights. The name is the one the script gives Class().
+//
+//   @include state("highlight") { … }
+//   → main [data-page-state~="highlight"] { … }
+//
+// That outranks the site's own rules for rows, cells and pinned elements. Inside section() or
+// element(), it is that section or element when it has the state, as &:hover would be, and
+// outranks the rule it is in:
+//
+//   @include section("Kidney Scene") { @include state("lit") { … } }
+//   → main section[data-word-style="Kidney Scene"][data-page-state~="lit"] { … }
+@mixin state($name) {
+  @if meta.type-of($name) != "string" or string.length($name) == 0 or string.index($name, " ") {
+    @error "state() needs one state name in quotes, as given to Class(), such as state(\"highlight\"), not #{meta.inspect($name)}";
+  }
+  $selector: "[data-page-state~=#{meta.inspect(string.quote($name))}]";
+  @if & {
+    &#{$selector} {
+      @content;
+    }
+  } @else {
+    main #{$selector} {
+      @content;
+    }
+  }
+}
+
 // At least one screen tall, and taller if the content needs it, as the title page is. svh is
 // the screen's height with the browser's toolbars showing, so nothing jumps as they hide; vh
 // is the fallback for older browsers. Doesn't centre: add centred-vertically or centred.
