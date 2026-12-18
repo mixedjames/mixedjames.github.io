@@ -380,10 +380,18 @@ Open issues:
   from ScrollTrigger's own enter/leave callbacks, which fire after `onUpdate`. That's what
   keeps the order right when a jump skips a whole range. ScrollTrigger turns a backwards range
   into a single point by setting its end 0.01px past its start, so the test is
-  `end - start < 1`. Ranges near the end of a page may never start or finish, because the
-  page can't scroll far enough; the runtime warns. Test sequences on a page long enough for
-  every range to finish. Ends on elements less than a screen apart can run backwards on a
-  phone but not on a desktop, so check edges at both.
+  `end - start < 1` (plus the lead below).
+  - **Ranges include their start and exclude their end**, so where one range ends and the
+    next begins, exactly one is active. ScrollTrigger rounds ends to whole pixels, counts its
+    start pixel as before the range (progress 0), and calls `onUpdate` only when progress
+    changes. So, except for pins, `watch()` starts ScrollTrigger's range a pixel early
+    (`"top center+=1"`). Before this (December 2026), a highlight handed from one table row to
+    the next left one scroll position with neither highlighted. Pins keep their exact start.
+  - Ranges near the end of a page may never start or finish, because the page can't scroll
+    far enough; the runtime warns. Test sequences on a page long enough for every range to
+    finish.
+  - Ends on elements less than a screen apart can run backwards on a phone but not on a
+    desktop, so check edges at both.
 - **Address bar on phones:** ScrollTrigger measures the viewport from a hidden `100vh` element
   (the tall viewport, with the bar hidden). On touch devices it ignores resizes caused by the
   bar (`ignoreMobileResize`), unless the height changes by more than 25%. So `v` lines sit

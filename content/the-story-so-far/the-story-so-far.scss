@@ -20,6 +20,11 @@
   outline-offset: -1px;
 }
 
+@include section("End of Content Section Marker") {
+  @include full-screen;
+  @include centred;
+}
+
 /* A table row the page's script highlights as the text about it scrolls past. */
 @include state("highlight") {
   background: var(--field);

@@ -51,6 +51,43 @@ main section[data-word-style="Full Screen Section Marker"] {
   outline-offset: -1px;
 }
 
+main section[data-word-style="End of Content Section Marker"] {
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100svh;
+  align-content: center;
+  text-align: center;
+}
+main section[data-word-style="End of Content Section Marker"] > :first-child,
+main section[data-word-style="End of Content Section Marker"] > :first-child > :first-child,
+main section[data-word-style="End of Content Section Marker"] > :first-child > :first-child > :first-child {
+  margin-top: 0;
+}
+main section[data-word-style="End of Content Section Marker"] > :last-child,
+main section[data-word-style="End of Content Section Marker"] > :last-child > :last-child,
+main section[data-word-style="End of Content Section Marker"] > :last-child > :last-child > :last-child {
+  margin-bottom: 0;
+}
+main section[data-word-style="End of Content Section Marker"] figcaption,
+main section[data-word-style="End of Content Section Marker"] caption {
+  text-align: center;
+}
+main section[data-word-style="End of Content Section Marker"] figure img,
+main section[data-word-style="End of Content Section Marker"] table {
+  margin-inline: auto;
+}
+main section[data-word-style="End of Content Section Marker"] ul,
+main section[data-word-style="End of Content Section Marker"] ol {
+  width: fit-content;
+  margin-inline: auto;
+  text-align: left;
+}
+main section[data-word-style="End of Content Section Marker"] li > ul,
+main section[data-word-style="End of Content Section Marker"] li > ol {
+  width: auto;
+  margin-inline: 0;
+}
+
 /* A table row the page's script highlights as the text about it scrolls past. */
 main [data-page-state~=highlight] {
   background: var(--field);
@@ -119,8 +156,8 @@ main [data-page-state~=highlight] {
 <p>Mauris elementum velit at blandit convallis. Mauris a fermentum justo. Nullam et consectetur justo. Pellentesque ullamcorper eget risus sed blandit. Sed fringilla auctor est, at rhoncus enim. Fusce at posuere felis. Nulla in libero elementum, fringilla neque in, egestas enim. Nulla consectetur ac sem tempus congue.</p>
 <p>Duis in elit non ligula tristique tincidunt. Duis sed sagittis neque, ut euismod erat. Nam consequat vehicula libero non interdum. Nulla id libero ligula. Integer facilisis feugiat nunc in imperdiet. Fusce ut sem porttitor, lacinia metus nec, lacinia augue. Sed tempor ex commodo imperdiet elementum. Proin quis accumsan velit, non pretium nisl.</p>
 </section>
-<section id="the-end" class="level2">
-<h2>The end</h2>
+<section id="the-end" class="level2 end-of-content-section-marker" data-word-style="End of Content Section Marker">
+<h2 class="end-of-content-section-marker" data-word-style="End of Content Section Marker">The end</h2>
 <p>This is the last section so that any preceeding pins have a sensible place to go.</p>
 </section>
 </main>

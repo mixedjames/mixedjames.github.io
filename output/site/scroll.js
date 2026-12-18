@@ -848,7 +848,8 @@ const AFTER = 2;
 //   enter(direction), leave(direction)   direction is "down" or "up"
 //   progress(value)                      from 0 at the start of the range to 1 at the end
 //
-// The reader is before, in or after the range. Events are worked out from the change in
+// The reader is before, in or after the range. The range includes its start and excludes its
+// end, so ranges that meet never overlap or leave a gap. Events are worked out from the change in
 // state, so a jump straight past the range, by a link or a fast flick, still reports enter,
 // progress and leave, in that order. A range that ends where it starts, or before, is a
 // single point: crossing it reports all three at once.
@@ -883,9 +884,20 @@ function watch(label, ends, handlers, warn, extra = {}) {
     ? { end: () => `+=${drop.distance()}` }
     : { endTrigger: ends.end.member.node, end: ends.end.edges };
 
+  // A range includes the scroll position of its start and excludes that of its end, so where
+  // one range ends and the next begins, as when a highlight moves from one table row to the
+  // next, exactly one of them is active at every position. ScrollTrigger rounds both ends to
+  // whole pixels and counts the reader as before the range on its start pixel, where progress
+  // is still 0, and it calls onUpdate only when progress changes. So ScrollTrigger's range
+  // begins a pixel early ("center+=1" moves the viewport line a pixel down), and progress is
+  // already above 0 on the start pixel. A pin keeps its exact start, because GSAP holds it
+  // from ScrollTrigger's own start, and a pin's range is never shared.
+  const lead = extra.pin ? 0 : 1;
+  const start = lead ? `${ends.start.edges}+=${lead}` : ends.start.edges;
+
   ScrollTrigger.create({
     trigger: ends.start.member.node,
-    start: ends.start.edges,
+    start,
     ...end,
     markers: DEBUG,
     id: DEBUG ? label : undefined,
@@ -894,10 +906,11 @@ function watch(label, ends, handlers, warn, extra = {}) {
     onRefresh: (trigger) => {
       const furthest = ScrollTrigger.maxScroll(window);
       // ScrollTrigger moves the end of a backwards range to a hundredth of a pixel past its start.
-      if (trigger.end - trigger.start < 1) {
+      // The range's own start is a pixel after ScrollTrigger's, by lead.
+      if (trigger.end - trigger.start < 1 + lead) {
         warn("the range ends where it starts, or before, so it is a single point");
       }
-      if (trigger.start > furthest) {
+      if (trigger.start + lead > furthest) {
         warn("the page ends before the range starts, so it never starts at this size");
       } else if (trigger.end > furthest) {
         warn(
