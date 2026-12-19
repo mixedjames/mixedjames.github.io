@@ -1,6 +1,6 @@
 # Spec: animating page elements as drawing parts are animated
 
-Status: ready to plan (December 2026). Decisions marked **Decided** were settled with the user,
+Status: built and tested (December 2026), awaiting the user's check on their Android phone. Was: ready to plan. Decisions marked **Decided** were settled with the user,
 or proposed and not objected to. Written for an agent picking this up without the
 conversation that produced it. Read `CLAUDE.md` first: its rules on working style (plan in
 numbered steps, one step at a time, wait for the go-ahead; never commit or push), the
@@ -35,6 +35,21 @@ Its heading is meant to be in the Word style **`Animated elements section marker
 docx defines. When this spec was written, the heading was still plain Heading 1, and the user
 was asked to fix it. If it's still Heading 1 when you start, ask the user; don't work around
 it with `SectionAfter()`.
+
+## Two use cases
+
+The user expects animation to serve two purposes (December 2026), which later choices can
+refer to:
+
+1. **Pinned objects are content:** graphs and diagrams being animated, or tables being
+   explained, held while the text about them scrolls past. Their ranges are anchored on that
+   text, not on the held object, which ScrollTrigger measures as if it weren't held.
+2. **Unpinned objects are mostly decoration:** visual highlights for appeal that don't carry
+   essential meaning, such as a picture sliding in. Their ranges are often anchored on the
+   moving element itself, by default, so a moving anchor mustn't shift its own range, and an
+   element starting off screen must be judged by where it sits before it moves. They are the
+   natural candidates to switch off for readers who ask for reduced motion, when that is
+   designed.
 
 ## Goal
 
@@ -79,15 +94,19 @@ elements. Don't copy them.
   a page's CSS sets one.
 - **Relative moves in different units add up** with `calc()`, such as
   `translate: calc(-150% + 2rem) 0px`.
-- **`opacity`** is written inline too. Write only what changed, and remove a property when it
-  returns to its resting value, so idle elements carry no inline styles.
+- **`opacity`** is written inline too. Write only what changed. Remove `translate`, `rotate`
+  and `scale` when they return to rest, since even a zero transform changes stacking and breaks
+  pinning inside the element. `opacity` keeps the author's value, never removed, so a fade
+  never snaps back to the stylesheet's value (agreed with the user, December 2026).
 
 ### What moves
 
 - **Images:** `Animate()` on an image moves **the picture itself** (the `<img>`, or the inlined
   `svg.svg-image`), not its block. The block stays for pinning, layout and anchors. A
   column-wide block, with a held pin's paper behind it, would otherwise slide or rotate as a
-  whole band. Lookups, labels and anchors still use the block, as now.
+  whole band. Lookups, labels and anchors still use the block, as now. **Fading** acts on the
+  whole block: the picture, its caption and a held pin's paper fade together (decided with the
+  user, December 2026).
   - The inlined SVG's root has `data-svg-part` (`Icons_Apple`). `isPart()` treats anything
     inside or equal to `svg.svg-image` as a part, so the root itself would count as a part.
     An image found as an image must be animated as a page element, while `Part("Icons_Apple")`
@@ -173,7 +192,8 @@ and widths 360, 390, 768, 1100, 1152 and 1440. In particular:
 - **Sideways scrolling:** an element moved well past each edge never changes `scrollWidth`.
 - **Every page's layout unchanged** (element positions identical) at all six widths, after the
   `clip` change. Existing pins still land exactly. Repeat builds byte-identical.
-- **Idle:** no inline styles on elements at rest, and no updates while nothing moves.
+- **Idle:** no `translate`, `rotate` or `scale` on elements at rest, and no updates while
+  nothing moves.
 - **The lesson:** 5px steps both ways and jumps at all six widths; screenshots of each step.
 - Ask the user to check on their Android phone.
 

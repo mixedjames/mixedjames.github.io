@@ -39,6 +39,7 @@ watcher. Repeat builds must give byte-identical output.
 |---|---|
 | `build/build.mjs` | Finds each `content/**/index.json`, reads each page's `style` (compiling `.scss` with Sass, loaded only when needed, with `build/sass/` on the load path, while checking, so Sass errors stop the build before anything is written), runs Pandoc per page, inlines the page's SVG images with `build/svg.mjs` (loading `@xmldom/xmldom` only when a page has one), copies each page's `assets` beside it, copies `build/site/` to `output/site/`, passes the `siteroot` variable (such as `../`) to the template |
 | `build/word.lua` | Pandoc filter, in passes: `Styles` (Word styles become classes, plus the exact style name in `data-word-style` for page scripts and the Sass mixins; SVG images get the private mark `data-svg-inline` for `svg.mjs`), `Notes` (counts notes and warns; they stay Pandoc's plain end-of-page notes), `Blocks` (caption numbers, scroll wrappers, `image-alone` on an image alone in its paragraph, for centring), `TitlePage` (moves the intro into the `titlepage` metadata field) |
+| `build/report.mjs` | The build's messages, used by `build.mjs` and `svg.mjs`: `warning(where, message)` as `warning: <where>: <message>`, Sass's `debug()`, `error()`, and Pandoc's and the Lua filter's `[WARNING]` lines turned into the same form, naming the page (continuation lines joined, anything unrecognised still reported). Yellow warnings and bold red errors only when standard error is a terminal and `NO_COLOR` is unset or empty; plain text when piped. Ends with a count of warnings (December 2026) |
 | `build/svg.mjs` | Inlines a page's SVG images after Pandoc has written it: finds each marked `<img>` in the exact form Pandoc writes, checks the extracted SVG against an allow-list (refusing, not cleaning, with one warning line), prefixes its IDs (`svg1-`, `svg2-`… by place on the page) and rewrites every reference, keeps each author ID in `data-svg-part`, adds `class="svg-image"` (plus the `<img>`'s classes), `role="img"` and the alt text as `aria-label`, and deletes media files whose every use was inlined |
 | `build/sass/_page.scss` | Sass mixins for page stylesheets (`@use "page" as *;`): `section()` and `element()` by Word style name, `state()` for `Class()` states, `full-screen`, `centred-vertically`, `centred-horizontally`, `centred`, `text-band`, `image-height()`. The only place page stylesheets' knowledge of Pandoc's markup lives. Build-time only |
 | `build/docx.lua` | Helpers shared by both Lua files for reading parts of the docx that Pandoc doesn't pass on (Tags, style names) |
@@ -49,14 +50,14 @@ watcher. Repeat builds must give byte-identical output.
 | `content/index.json`, `content/home.docx` | The home page. `home.docx` is a placeholder until the user writes it |
 | `build/site/` | Shared files: `site.css`, `search.js` and self-hosted `fonts/` |
 | `build/site/search.js` | Home page search: fetches `search.json` on first keystroke, toggles `main.searching`, fills results from the `#search-result` template, keeps the query in `?q=` |
-| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. Unstyled parts are reached from styled ones: `SectionAfter()`, `SectionBefore()`, `Page.FirstSection()`, `Page.LastSection()`, and `Element({ type, index })` for tables, images, lists, paragraphs and table rows (`TYPES`). `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. `Animate()` moves properties from fixed lists (`PROPERTIES` for backgrounds, `DRAWING_PROPERTIES` for parts) through a range, or plays them over time (`playOverTime()`); each call on a part adds layers to its `PartMotion`. `Class()` gives members a named state in `data-page-state` while a range is active. `Part(name)` finds parts of inlined SVG images by author ID (`data-svg-part`). An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included |
+| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. Unstyled parts are reached from styled ones: `SectionAfter()`, `SectionBefore()`, `Page.FirstSection()`, `Page.LastSection()`, and `Element({ type, index })` for tables, images, lists, paragraphs and table rows (`TYPES`). `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. `Animate()` moves properties from fixed lists (`PROPERTIES` for backgrounds and `ELEMENT_PROPERTIES` for other elements of the lesson, `DRAWING_PROPERTIES` for parts) through a range, or plays them over time (`playOverTime()`); each call adds layers to the member's motion: one `Motion` class holds the layer rules, with `PartMotion` writing parts' `transform` attributes and `ElementMotion` writing inline styles. The runtime's moves are lifted while ScrollTrigger measures (`liftMoves()`, `restoreMoves()`). `Class()` gives members a named state in `data-page-state` while a range is active. `Part(name)` finds parts of inlined SVG images by author ID (`data-svg-part`). An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included |
 | `build/site/vendor/fuse-7.5.0/` | Fuse.js 7.5.0 (`fuse.min.mjs`, Apache 2.0 `LICENSE`), from the npm package. To upgrade, add a new versioned folder and change the import in `search.js` |
 | `build/site/vendor/gsap-3.15.1/` | GSAP 3.15.1 with ScrollTrigger: the five ES modules ScrollTrigger needs, copied unchanged from the npm package, plus `LICENSE.md` (GSAP's no-charge licence, terms at gsap.com). Imported only by `scroll.js`; never exposed to lesson scripts, because any public GSAP call becomes a compatibility burden. Use the ES modules, not `dist/`, whose builds put `gsap` and about 30 more names on `window`. To upgrade, add a new versioned folder and change the imports in `scroll.js` |
 | `content/test/` | Feature test page: formatting, styles, tables, images, notes |
 | `content/non-inferiority-trials/` | A real lesson |
 | `content/pin-demo/` | Temporary demo of `Pin()` with a drop zone, for checking on a phone. `?middle` holds the pin in the middle of the screen instead of at the bottom, to show the open issue with middle pins |
 | `content/animate-demo/` | Temporary demo of `Animate()` moving section backgrounds, for checking on a phone. Six scenes, each with its own Word heading style based on Heading 1 (`Gotcha Heading`, `Gentle Heading`, `Stronger Heading`, `Pan Heading`, `Texture Heading`, `Panel Heading`), styled with the Sass `section()` mixin and moved by `Animate()`: `cover` (the gotcha), the `auto 120%` and `auto 140%` recipes, a `cover` pan, a `px` texture and a column-width panel. A `Pinned Note` paragraph is held at the bottom of the screen and dropped after the Gentle scene. The style names were added to the docx's XML directly |
-| `content/the-story-so-far/` | An experiment: a plain lesson the user extends one feature at a time, to find where the features fall short. Its source is `content.docx`. A full-screen section (`Full Screen Section Marker`, styled in `the-story-so-far.scss`, with a debug outline for now). Its background is `parallax-markers.svg`, a test picture whose start, 50% and end markers show by eye whether the parallax (`auto 120%`, `backgroundY` from `100%` to `0%`) starts and ends on the section's edges, with the text on a full-screen-width `text-band`, then a plain Heading 1 section whose Table Grid table its script pins at the bottom of the screen and drops after the section, found with `SectionAfter()` and `Element({ type: "table", index: 0 })`. Its rows 1 and 2 are highlighted in turn with `Class("highlight", …)`, from when the top of the section's paragraph 1, then 2, reaches the middle of the screen, until the next one does or the section's bottom does (`state("highlight")` in the `.scss`). Then an `Animated Images Section Marker` section ("Animated images!"): an SVG drawing (`followMe1`, `arrow1` with an arrowhead marker, `animateMe1`; the author's Inkscape original is `drawing.svg`, not an asset), inlined by the build, which the script pins at the bottom of the screen and drops after the section's last paragraph. When it is first held (the pin's start), `arrow1` draws `followMe1`: over 2s, linear, `followMe1` is drawn while `arrow1` follows its end (`startOnPath`, `orient`), both from one shared set of options so they keep in step (measured: 0.00px apart every frame). When paragraph 2's top reaches the middle of the screen, `animateMe1` makes a full turn over 1.5s. Then a final section in `End of Content Section Marker` ("The end"), full-screen and centred, so the pins have somewhere to land |
+| `content/the-story-so-far/` | An experiment: a plain lesson the user extends one feature at a time, to find where the features fall short. Its source is `content.docx`. A full-screen section (`Full Screen Section Marker`, styled in `the-story-so-far.scss`, with a debug outline for now). Its background is `parallax-markers.svg`, a test picture whose start, 50% and end markers show by eye whether the parallax (`auto 120%`, `backgroundY` from `100%` to `0%`) starts and ends on the section's edges, with the text on a full-screen-width `text-band`, then a plain Heading 1 section whose Table Grid table its script pins at the bottom of the screen and drops after the section, found with `SectionAfter()` and `Element({ type: "table", index: 0 })`. Its rows 1 and 2 are highlighted in turn with `Class("highlight", …)`, from when the top of the section's paragraph 1, then 2, reaches the middle of the screen, until the next one does or the section's bottom does (`state("highlight")` in the `.scss`). Then an `Animated Images Section Marker` section ("Animated images!"): an SVG drawing (`followMe1`, `arrow1` with an arrowhead marker, `animateMe1`; the author's Inkscape original is `drawing.svg`, not an asset), inlined by the build, which the script pins at the bottom of the screen and drops after the section's last paragraph. When it is first held (the pin's start), `arrow1` draws `followMe1`: over 2s, linear, `followMe1` is drawn while `arrow1` follows its end (`startOnPath`, `orient`), both from one shared set of options so they keep in step (measured: 0.00px apart every frame). When paragraph 2's top reaches the middle of the screen, `animateMe1` makes a full turn over 1.5s. Then an `Animated elements section marker` section: an Office apple icon, pinned at the bottom of the screen and dropped after the section's last paragraph. As it is first held, it fades in (its whole block, with the pin's paper) and its picture slides in from `-150%`, over 0.8s; from paragraph 1's top reaching the middle of the screen to paragraph 2's, it turns 20° and grows 1.3×; when paragraph 2's top reaches the middle, it settles back over 0.8s, so it lands at rest. The user coloured the apple in Word with a theme colour, so the build refuses it (`<style>`) and it shows on a white panel, for now. Then a final section in `End of Content Section Marker` ("The end"), full-screen and centred, so the pins have somewhere to land |
 | `output/` | Generated and committed. Never edit by hand |
 
 - The `master` branch holds the old 2019 Jekyll site. Never delete it.
@@ -200,8 +201,13 @@ These are agreed with the user:
       likely to be needed, so middle pins are an open issue, not a fix to make now.
     - Later: other animations will need to run on the same range as a pin. Whether pins with
       `end` should also close up their place is undecided.
-  - Never put `overflow: hidden` on an ancestor of content, because it breaks sticky and
-    pinning.
+  - Never put `overflow: hidden` (or `auto`, or `scroll`) on an ancestor of content: each makes
+    a scroll container, which breaks sticky and pinning. `overflow: clip` is allowed, because
+    it makes none. `<main>` has `overflow-x: clip` (December 2026), so content a script moves
+    past the screen's edges can't make the page scroll sideways; a held pin, fixed to the
+    screen, isn't clipped. Adding it changed no element's position on any page at any of the
+    six widths (357 scroll steps compared), and no screenshot changed except 3 anti-aliased
+    pixels on the corners of `the-story-so-far`'s held drawing at 390px.
   - **States (agreed and built December 2026, spec in `specs/table-row-highlighting.md`):**
     `Class(name, trigger | { start, end })` says which state goes on which member over which
     range; the page's stylesheet says what it looks like.
@@ -236,8 +242,9 @@ These are agreed with the user:
       scroll progress evenly, and `ease` is an error. With `duration`, the animation plays over
       time once its start is crossed (see Animating drawings). Both work for backgrounds and
       parts alike: every animation is one or the other, except pinning.
-    - **Property names are ours** (`backgroundX`, `backgroundY`), mapped privately to GSAP.
-      Only names on a fixed list are accepted; anything else is a `console.error`, is ignored,
+    - **Property names are ours** (`backgroundX`, `backgroundY` and the rest), and the runtime
+      writes the values itself, not GSAP, which only measures ranges and times plays. Only names
+      on a fixed list are accepted; anything else is a `console.error`, is ignored,
       and the rest runs. GSAP is an implementation detail, not a contract: never pass page
       values or options through to GSAP unchecked, and never return or expose tweens,
       timelines or ScrollTriggers.
@@ -269,18 +276,20 @@ These are agreed with the user:
       Animating parts of SVG drawings is built: see Animating drawings.
 - **Animating drawings (agreed and built December 2026, spec in `specs/svg-animation.md`):**
   - **Properties for parts only** (`DRAWING_PROPERTIES`): `draw`, `opacity`, `x`, `y`,
-    `rotation`, `scale`, `follow`, `pointAt`. Background properties are for anything but parts;
-    the wrong kind is a `console.error` for that property, and the rest runs. Values are plain
+    `rotation`, `scale`, `follow`, `pointAt`. Other elements have backgrounds and their own
+    `opacity`, `x`, `y`, `rotation`, `scale` (see Animating page elements); the wrong kind is a
+    `console.error` for that property, saying why, and the rest runs. Values are plain
     numbers in the drawing's units (its viewBox); strings are an error that says so. `draw`
     and `opacity` must be from 0 to 1.
-  - **Serial calls, not keyframes.** Each call adds one **layer** per property to the part's
-    `PartMotion`, in call order. The once-per-property rule stays for backgrounds only.
+  - **Serial calls, not keyframes.** Each call adds one **layer** per property to the member's
+    motion, in call order. Backgrounds stack too, as absolute layers (December 2026): the
+    once-per-property rule is gone.
   - **Relative and absolute:** `x`, `y`, `rotation`, `scale` add to their quantity (scales
     multiply). `follow`, `pointAt`, `opacity`, `draw` set it: a quantity comes from the most
     recently made absolute layer that has started, plus the relative layers made after it;
     relative layers made before it stop counting once it starts. Before any has started:
-    the part as drawn plus every relative layer, except that `opacity` and `draw` take their
-    first layer's `from` at load, and a `follow` with `startOnPath` places (and, with
+    the part as drawn plus every relative layer, except that `opacity`, `draw` and backgrounds
+    take their first layer's `from` at load (`HELD_FROM_LOAD`), and a `follow` with `startOnPath` places (and, with
     `orient`, turns) the part from load. Overlapping absolute layers: the later call wins once
     started, the author's choice. "Started" is progress above 0, so scrolling back undoes
     everything exactly.
@@ -319,22 +328,60 @@ These are agreed with the user:
     string, above zero; with `end` it is an error and nothing is animated. Eases are ours,
     `linear`, `in`, `out`, `in-out` (default), mapped to GSAP's `power2` family (cubic). A
     trigger's start only is used. One paused GSAP tween of a plain number per member per call
-    drives all its layers (or a background's `fromTo` tween), with `play()` and `reverse()`, so
-    turning round carries on from where it is.
+    drives all its layers, with `play()` and `reverse()`, so turning round carries on from where
+    it is.
   - **Hysteresis:** a `watch()` range from the start line moved 10% of the screen lower
     (`+=10%`, so ScrollTrigger measures it like `v` lines) to the start line: after it, play
     forward; before it, play back; inside it, nothing.
   - **Finishing at once:** on the first measurement after load (a page loaded below the line),
     when the reader is more than a screen past the line as it is crossed, or when what it
     changes is wholly off screen (for a part, its whole drawing, since a part may sit outside
-    the viewBox on purpose; for a background, the element). The user asked for the off-screen
-    condition after a reverse played off screen at 768×1024.
+    the viewBox on purpose; for anything else, the element). The user asked for the off-screen
+    condition after a reverse played off screen at 768×1024. It is judged by where the element
+    sits without the runtime's moves (`restingBox()`, December 2026), so an element sliding in
+    from off screen, as it is by design, still plays.
   - **Ranges on a held drawing:** anchor on the text scrolling past (the open issue below).
     The pin's own start (`"ebottom vbottom"` on the drawing) is safe, since it is the pin's
     start exactly; `the-story-so-far`'s drawing step uses it, because from 768px up its first
     paragraph reached the middle 30–42px before the drawing was held.
   - **Out of scope:** following a moving path; eases on scrubbed animations; reduced motion
     (deferred, as for backgrounds).
+- **Animating page elements (agreed and built December 2026, spec in
+  `specs/page-element-animation.md`):**
+  - **Two use cases** (the user's framing): pinned objects are content (diagrams, graphs, tables
+    being explained), with ranges anchored on the text scrolling past; unpinned objects are
+    mostly decoration, often anchored on themselves, and the natural candidates to switch off
+    for reduced motion when that is designed.
+  - **Properties** (`ELEMENT_PROPERTIES`): `opacity` (0 to 1, absolute), `x` and `y` (relative,
+    CSS lengths as strings: `px`, `rem`, or `%` of the element's own size; bare numbers are an
+    error saying only parts take them; both values of one call in one unit, agreed), `rotation`
+    (degrees) and `scale` (relative, about the centre). The same layer rules as parts, through
+    the shared `Motion` class, not a copy. `follow`, `pointAt` and `draw` are errors saying what
+    each is for.
+  - **Written as CSS's separate `translate`, `rotate` and `scale`,** inline, which combine with
+    any `transform` from the page's CSS or a pin instead of replacing it; mixed units with
+    `calc()` (`%`, `rem`, `px` in that order). CSS applies translate, rotate, scale, then the
+    page's `transform`, all about `transform-origin` (measured to 0.001px), so a page's
+    `transform-origin: 0 0` turns and scales about the top-left corner (documented).
+  - **At rest:** `translate`, `rotate` and `scale` are removed when they return to rest, since
+    even a zero transform changes stacking and breaks fixed (pinned) descendants. `opacity`
+    keeps the author's value and is never removed, so a fade never snaps back to the
+    stylesheet's value (the user: behaviour matters, no pinging back to a wrong value).
+  - **What moves:** an image's picture (`<img>` or `svg.svg-image`), not its block, so a held
+    pin's paper stays put; **fading an image fades its whole block** (picture, caption, pin
+    paper), as the user expects. Backgrounds act on the member's node. A table moves as its
+    wrapper; anything else as its own node.
+  - **Exclusions,** each a `console.error` giving the reason, with `opacity` still allowed:
+    sections (fights the layout and background), table rows (unreliable across browsers) and
+    character styles (would change line wrapping). An image's root `<svg>` found with `Part()`
+    refuses drawing properties: it is the whole drawing, so animate the image (before this, it
+    threw on every redraw).
+  - **Moving anchors:** ScrollTrigger measures with `getBoundingClientRect()`, which includes
+    transforms, so a moving anchor would shift its own range. The runtime lifts its moves (inline
+    moves on elements, the `transform` attribute on parts) on ScrollTrigger's `refreshInit` and
+    puts them back on `refresh`, both inside one synchronous refresh, so nothing paints in
+    between. `revert` isn't used, because one refresh path skips it.
+  - **Sideways scrolling:** `overflow-x: clip` on `<main>` (see the overflow rule below).
 - **Images (agreed and built December 2026):** every image (`img`, `.svg-image`) fits the
   column and is at most half the screen's height (`max-height: 50svh`, `50vh` fallback),
   scaled in proportion (`width: auto` is what lets an inline `<svg>` narrow; without it the
@@ -564,12 +611,23 @@ Open issues:
     the browser's scroll anchoring move the page, so it was dropped.
   - Pinned elements contain their children's margins (`site.css`), because GSAP fixes their
     height.
-- **Animate internals:** each member's animation is a paused GSAP `fromTo` tween, moved by
-  `watch()`'s progress, so jumps, warnings and `?scrolldebug` work as for `Log` and `Pin`.
-  `fromTo` applies the first values at once, so they hold before the range. `autoRound:
-  false` stops GSAP rounding `px` values to whole pixels, which made slow backgrounds step.
-  Values are rebuilt from parsed numbers before reaching GSAP. Which properties a node has
-  animated is kept in a `WeakMap`, for the once-per-property rule.
+- **Animate internals:** each call gives each member one `watch()` (scrubbed) or
+  `playOverTime()` (timed), whose progress moves that call's layers through
+  `Motion.advance()`, so jumps, warnings and `?scrolldebug` work as for `Log` and `Pin`.
+  Motions are redrawn in a microtask batch and write only what changed. Values are rebuilt from
+  parsed numbers. Until December 2026, backgrounds used a GSAP `fromTo` tween each, once per
+  property; replacing it changed no written value (817 compared at all six widths).
+- **GSAP's pinning writes `translate: none; rotate: none; scale: none`** inline on the pinned
+  element. Harmless so far: a table that is both pinned and moved holds, lands and moves
+  exactly (tested against the same pins without moves, every element's box identical).
+- **Moving an element down past the end of the page makes the page longer** (scrollable
+  overflow; `overflow-x: clip` stops only sideways scrolling). Measured: a 2000px move added
+  1,890px. Documented for authors; related to the end-of-page open issue.
+- **Word's theme colours add a `<style>`** to an SVG (classes such as
+  `.MsftOfcThm_Text2_…_Fill_v2`, duplicating the path's own `fill` and `stroke` attributes),
+  so the build refuses it and it stays an `<img>` with the white panel. Seen with the lesson's
+  apple. A colour outside the theme may avoid it (untested); accepting Word's pattern would be
+  an exception to refuse-don't-clean and needs the user's decision.
 - **SVG's older types:** `getScreenCTM()` returns an `SVGMatrix` and `getPointAtLength()` an
   `SVGPoint`; neither takes a `DOMMatrix` (`multiply()` and `matrixTransform()` throw "not of
   type 'SVGMatrix'"). `scroll.js` converts with `DOMMatrix.fromMatrix()` and
@@ -709,6 +767,18 @@ Open issues:
      durations, eases, hovering inside the margin, turning round, loading by link, idle
      writes, every error message) and in the lesson (every step held, exact landing,
      byte-identical rebuild). Awaiting the user's check on their Android phone.
+   - Done (December 2026, spec in `specs/page-element-animation.md`): animating page elements
+     (`opacity`, `x`, `y`, `rotation`, `scale`) and backgrounds as stacking layers through one
+     shared `Motion`; `overflow-x: clip` on `<main>`; moving anchors lifted while measuring;
+     off-screen judged at rest; `the-story-so-far`'s apple sequence. Tested in scratch lessons
+     built through the real pipeline at all six widths: values and screen boxes against
+     independent values (within 0.5px) for 12 kinds of target, units mixed, layers stacked,
+     scrubbed and timed, every error, no sideways scroll, no idle writes, loading by link,
+     moving anchors (1,122 failures before the fix, none after), off-screen plays, pins with
+     moves against the same pins without (every box identical), every existing page unchanged,
+     the drawing trace unchanged, byte-identical rebuilds. In the lesson: 5px steps both ways
+     and jumps, held and landed exactly, at rest on landing. Awaiting the user's check on their
+     Android phone.
    - Next: collect the runtime's errors and warnings into a collection, to show them in an
      on-page display rather than the console (the user's wish, December 2026). Every message
      already goes through `console_` in `scroll.js`, the one place to hook in.

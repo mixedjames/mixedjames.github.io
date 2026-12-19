@@ -18,6 +18,7 @@
 
 import { readFile, readdir, rm, rmdir, stat } from "node:fs/promises";
 import path from "node:path";
+import { warning } from "./report.mjs";
 
 // Exactly as Pandoc writes a marked image: src, then title and class if any (word.lua gives an
 // image alone in its paragraph the class image-alone), the mark, then alt if any.
@@ -243,7 +244,7 @@ export async function inlineSvgs(html, { outDir, source, xmldom }) {
     }
 
     if (reason) {
-      console.warn(`warning: ${source}: ${src.slice(2)} not inlined: ${reason}`);
+      warning(source, `${src.slice(2)} not inlined: ${reason}`);
       keep.add(src);
       replacements.push(whole.replace(MARK, ""));
       continue;

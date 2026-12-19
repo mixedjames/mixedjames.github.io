@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import * as report from "./report.mjs";
 import { MARK as SVG_MARK, inlineSvgs } from "./svg.mjs";
 
 const run = promisify(execFile);
@@ -153,7 +154,7 @@ async function readConfig(dir) {
 
   if (config.type === "page") {
     if (!("date" in config)) {
-      console.warn(`warning: ${name}: no "date", so it is listed last`);
+      report.warning(name, `no "date", so it is listed last`);
       config.date = undated;
     } else if (!isDate(config.date)) {
       fail(`"date" must be a real date in the form YYYY-MM-DD`);
@@ -203,8 +204,8 @@ async function readStyle(dir, config) {
       sourceMap: false,
       loadPaths: [sassDir],
       logger: {
-        warn: (message, options) => console.warn(`warning: ${where(options)}: ${oneLine(message)}`),
-        debug: (message, options) => console.warn(`debug: ${where(options)}: ${oneLine(message)}`),
+        warn: (message, options) => report.warning(where(options), oneLine(message)),
+        debug: (message, options) => report.debug(where(options), oneLine(message)),
       },
     });
     return `${result.css}\n`;
@@ -266,9 +267,11 @@ async function buildPage(dir, config, css, extraArgs = []) {
       args.push("--variable=pagescript");
     }
 
-    // Pandoc runs from the page's output directory so that media links are relative.
+    // Pandoc runs from the page's output directory so that media links are relative. Its
+    // warnings, and the Lua filter's, are reported as the build's own, naming the page.
+    const source = path.relative(root, path.join(dir, config.source));
     const { stderr } = await run("pandoc", args, { cwd: outDir });
-    if (stderr) process.stderr.write(stderr);
+    if (stderr) report.pandocMessages(source, stderr);
 
     // SVG images become the SVG itself, so page scripts can reach their parts. Done after
     // Pandoc, because the SVGs exist only once Pandoc has extracted them.
@@ -282,7 +285,6 @@ async function buildPage(dir, config, css, extraArgs = []) {
           throw new ContentError(`${path.relative(root, path.join(dir, config.source))} has SVG images, which need @xmldom/xmldom, which isn't installed: run npm ci`);
         }
       }
-      const source = path.relative(root, path.join(dir, config.source));
       await writeFile(pageFile, await inlineSvgs(html, { outDir, source, xmldom }));
     }
 
@@ -385,7 +387,7 @@ function byNewest(a, b) {
 
 process.on("uncaughtException", (error) => {
   if (!(error instanceof ContentError)) throw error;
-  console.error(`error: ${error.message}`);
+  report.error(error.message);
   process.exit(1);
 });
 
@@ -426,3 +428,5 @@ await writeSearchIndex(pages);
 for (const { dir, config, css } of configs) {
   if (config.type === "home") await buildPage(dir, config, css, homeListArgs(pages));
 }
+
+report.summary();

@@ -33,6 +33,11 @@ fetches its search index.
 The build checks every `index.json` before it writes anything. A mistake, such as an unknown
 field, a missing file or an invalid date, stops the build with a one-line error naming the file.
 
+Warnings don't stop the build. Each is one line naming the file it is about, such as
+`warning: content/renal/renal.docx: image has no alt text: media/image1.png`, and the build ends
+with a count, such as `3 warnings`. In a terminal, warnings are yellow and errors bold red;
+piped output, and a terminal with `NO_COLOR` set, stay plain text.
+
 Don't edit anything in `./output` by hand: the next build overwrites it.
 
 ## Adding a page
@@ -156,6 +161,10 @@ will hardly show on the dark page.
   arrowheads, for example, take their colour from their line (`fill:context-stroke`), which
   Word drops, so they turn black, in Word too. Give such a marker an explicit fill in the
   editor's XML Editor, and place the SVG again.
+- **Colouring an icon in Word with a theme colour** makes Word add a `<style>` element to the
+  SVG, which the build refuses (see below), so it shows as a picture on a white panel. The
+  build warns `<style> is not allowed`. A colour outside the theme (More Colours) may avoid
+  it; that is untested.
 - **What the build refuses:** because the drawing becomes part of the page, the build checks
   it first, and leaves it as an ordinary picture if anything in it could run a script, load
   something from elsewhere or reach outside the drawing. It refuses, rather than removing the
@@ -574,23 +583,29 @@ backgrounds. To share one range between several actions, make a trigger and pass
 `trigger` instead of `start` and `end`.
 
 Sections and other elements of the lesson have these properties. Each takes a pair of values,
-`[from, to]`, both strings in the same unit:
+`[from, to]`:
 
-| Property | Values | What it moves |
+| Property | Values | What it changes |
 |---|---|---|
-| `backgroundX` | `%` or `px` | The background's horizontal position, as in CSS `background-position-x` |
-| `backgroundY` | `%` or `px` | The background's vertical position, as in CSS `background-position-y` |
+| `backgroundX` | `%` or `px`, as strings in the same unit | The background's horizontal position, as in CSS `background-position-x` |
+| `backgroundY` | `%` or `px`, as strings in the same unit | The background's vertical position, as in CSS `background-position-y` |
+| `opacity` | Numbers from 0 to 1 | How solid it is: 0 is invisible |
+| `x`, `y` | `px`, `rem` or `%`, as strings in the same unit | Moves it across and down, by lengths, or by `%` of its own width or height |
+| `rotation` | Numbers, in degrees | Turns it clockwise about its centre |
+| `scale` | Numbers | Grows or shrinks it about its centre: 1 is its own size |
 
-Parts of drawings have properties of their own (see [Animating drawings](#animating-drawings)).
-A property for drawings on anything else, or a background property on a part, is an error.
+`opacity`, `x`, `y`, `rotation` and `scale` are described in
+[Moving and fading elements](#moving-and-fading-elements). Parts of drawings have properties of
+their own (see [Animating drawings](#animating-drawings)). A property that doesn't suit a member
+is an error that says why, such as a background property on a part, or `follow` on a paragraph.
 
 Any other name is an error, and that property is ignored; the rest of the animation still runs.
 A bad value is an error too, and its property is ignored. `start`, `end`, `trigger`,
 `duration` and `ease` are never properties.
 
-For now, each property of a section or element can be animated only once. A second
-`Animate()` of the same property on the same member is an error and is ignored. Parts of
-drawings are different: their animations stack.
+Animations stack: each `Animate()` call adds to what earlier calls did, on sections and elements
+as on parts of drawings (see [How animations stack](#how-animations-stack)). A later background
+animation takes over once it has started.
 
 #### Moving backgrounds
 
@@ -657,6 +672,65 @@ picture in `assets` in `index.json`.
 
 [`content/animate-demo/`](content/animate-demo/) shows each of these.
 
+#### Moving and fading elements
+
+Paragraphs, headings, styled paragraphs, lists, tables and images can be faded, moved, turned
+and scaled:
+
+```js
+const section = Page.Section("Animated elements section marker");
+const apple = section.Element({ type: "image", index: 0 });
+const atMiddle = (index) => ({ anchor: section.Element({ type: "paragraph", index }), edges: "etop vcenter" });
+
+// Held at the bottom of the screen while the text scrolls past, then dropped after the text.
+apple.Pin({ start: "ebottom vbottom", drop: { after: section.Element({ type: "paragraph", index: -1 }) } });
+// As it is first held, it fades in and slides in from the left, over time.
+apple.Animate({ start: { anchor: apple, edges: "ebottom vbottom" }, duration: "0.8s", opacity: [0, 1], x: ["-150%", "0%"] });
+// It turns and grows as paragraph 1 scrolls up to paragraph 2…
+apple.Animate({ start: atMiddle(1), end: atMiddle(2), rotation: [0, 20], scale: [1, 1.3] });
+// …then settles back, over time, so it is at rest before it lands.
+apple.Animate({ start: atMiddle(2), duration: "0.8s", rotation: [0, -20], scale: [1, 1 / 1.3] });
+```
+
+- **`x` and `y` take lengths with units,** as strings: `px`, `rem`, or `%` of the element's own
+  width or height, so `x: ["-100%", "0%"]` slides it in from one width to the left. Both values
+  of one animation use the same unit, but different animations may use different units, and
+  their moves add up. Plain numbers are an error: only parts of drawings take them.
+- **Turning and scaling** are about the element's centre.
+- **Moves stack** as on parts of drawings: moves, turns and scales add up (scales multiply),
+  and the latest `opacity` to have started wins. The first `opacity` value holds from load, so
+  an element to be faded in is hidden until then.
+- **An image moves as its picture,** while its block keeps its place: a held image's paper
+  stays put behind it, and its caption stays where it is. **Fading** an image fades the whole
+  of it, with its caption and a held image's paper.
+- **A table** moves as a whole, with its caption.
+- **Sections, table rows and text in a character style can't move.** They can still fade, and a
+  section's background can move. Moving a full-width section would fight the page's layout,
+  rows don't move reliably in every browser, and moving text within a line would change how the
+  lines wrap. Trying is an error that says so.
+- **The whole drawing** of an SVG image, found with `Part()` by its root's name, can't be
+  animated as a part. Animate the image instead.
+- **A moved element doesn't push anything aside.** It sits over the page, and other content
+  stays where it is. Something moved past the side of the screen is cut off, so the page never
+  scrolls sideways. Something moved down past the end of the page makes the page longer, so
+  keep downward moves near the end of a lesson small.
+- **A moving element can anchor its own range:** ranges are measured from where elements sit
+  before they move, so `start: "etop vbottom"` on an element that slides in still means where
+  it sits.
+- **Held elements:** anchor ranges on the text scrolling past, not on the held element, as for
+  [drawings](#animating-drawings).
+- **A page's own stylesheet** can change how this looks. CSS applies the moves, then the turn,
+  then the scale, then any `transform` the stylesheet gives the element, all about its
+  `transform-origin`. So a stylesheet that sets `transform-origin: 0 0` makes elements turn and
+  grow about their top-left corner instead of their centre. The moves replace any `translate`,
+  `rotate` or `scale` a stylesheet sets while they are moving the element.
+- When nothing is moving an element, it carries no moves; a fade keeps its last value, so
+  a faded-in element never jumps back to the stylesheet's own opacity.
+
+Mostly, there are two uses. Elements held by a pin are content, such as a diagram or table being
+explained, and their animations help explain them. Elements that aren't held are mostly
+decoration, such as a picture sliding in.
+
 #### Playing over time
 
 Give `duration` instead of `end`, and the animation plays by itself once the reader scrolls
@@ -683,7 +757,9 @@ square.Animate({
 - **Turning round** while it plays carries on from where it is, without a jump.
 - **It finishes at once, without playing,** when nobody could see it play: when the page loads
   below the start, as from a link; when the reader jumps more than a screen past the start;
-  or when what it changes (the drawing, or the section) is off screen as the start is crossed.
+  or when what it changes (the drawing, or the element) is off screen as the start is crossed.
+  That is judged by where it sits before anything moves it, so an element sliding in from off
+  screen still plays.
 - A start the page can't scroll to never plays, and the console warns.
 - Animations still play for readers who have asked their device for reduced motion. That is
   deferred, because the effects are kept gentle.
@@ -776,7 +852,8 @@ arrow.Animate({ start: atMiddle(3), end: atMiddle(4), pointAt: { target: [60, 20
 ##### How animations stack
 
 Each `Animate()` call on a part adds to what earlier calls did, so a part can be moved in
-several steps, in the order the script gives them:
+several steps, in the order the script gives them. Sections and other elements stack the same
+way, with the properties they have:
 
 - `x`, `y`, `rotation` and `scale` **add to** the part's place, turn and size. Two moves of 10
   make a move of 20.
@@ -892,6 +969,7 @@ build before committing.
 | `content/` | Page sources: Word documents, `index.json` files, page CSS and JS |
 | `build/build.mjs` | The build script |
 | `build/svg.mjs` | Checks SVG images and puts them into the page (see [SVG images](#svg-images)) |
+| `build/report.mjs` | The build's warnings and errors: one form, colour in a terminal, and the closing count |
 | `build/word.lua` | Pandoc filter that turns Word's output into clean HTML |
 | `build/sass/` | The Sass mixins that page stylesheets use (`_page.scss`). Used only by the build |
 | `build/docx.lua` | Helpers for reading parts of the docx that Pandoc doesn't pass on |

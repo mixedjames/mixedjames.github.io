@@ -1,6 +1,7 @@
 /* Shared by every page. Pages link to this file, then add their own styles inline after it.
-   Avoid overflow: hidden on ancestors of page content: it breaks position: sticky,
-   which the scroll-driven work will rely on. */
+   Avoid overflow: hidden (or auto, or scroll) on ancestors of page content: each makes a scroll
+   container, which breaks position: sticky and pinning. overflow: clip is allowed, because it
+   clips without making a scroll container (see main). */
 
 /* Fonts
 
@@ -160,6 +161,12 @@ body {
    column. */
 main {
   padding-bottom: 4rem;
+  /* Scripts may move content past the screen's edges, such as a picture sliding in from the
+     side. Clipping it here stops the page scrolling sideways. clip, unlike hidden, makes no
+     scroll container, so sticky and pinning still work, and a held pin, fixed to the screen,
+     isn't clipped. Nothing on the page reaches past <main>'s sides, which are the screen's,
+     so nothing else is cut off; text-band's border-image stops exactly at them. */
+  overflow-x: clip;
 }
 
 main > * {

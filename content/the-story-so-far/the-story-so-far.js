@@ -67,3 +67,47 @@ arrow.Animate({ ...pen, follow: { path: guide, startOnPath: true, orient: true }
 
 // When paragraph 2 reaches the middle of the screen, the square makes a full turn, over time.
 square.Animate({ start: imageParagraphAtMiddle(2), duration: "1.5s", rotation: [0, 360] });
+
+// The apple in the animated elements section is held at the bottom of the screen from when its
+// bottom first reaches the bottom of the screen, while the section's text scrolls past, then
+// lands after the section's last paragraph, as the drawing above does.
+const elementSection = Page.Section("Animated elements section marker");
+const apple = elementSection.Element({ type: "image", index: 0 });
+apple.Pin({
+  start: "ebottom vbottom",
+  drop: { after: elementSection.Element({ type: "paragraph", index: -1 }) },
+});
+
+// Paragraphs count from 0: 0 is "Lorem ipsum…", 1 "Mauris elementum…", 2 "Duis in elit…".
+const elementParagraphAtMiddle = (index) => ({
+  anchor: elementSection.Element({ type: "paragraph", index }),
+  edges: "etop vcenter",
+});
+
+// As it is first held, the apple fades in and slides in from the left, over time. A fade's
+// first value holds from load, so the apple is hidden until then. Fading acts on the whole
+// image, with the pin's paper; moving acts on the picture itself, which slides in from one and
+// a half times its own width to the left.
+apple.Animate({
+  start: { anchor: apple, edges: "ebottom vbottom" },
+  duration: "0.8s",
+  opacity: [0, 1],
+  x: ["-150%", "0%"],
+});
+
+// As paragraph 1 scrolls up to paragraph 2, it turns and grows, following the scrolling.
+apple.Animate({
+  start: elementParagraphAtMiddle(1),
+  end: elementParagraphAtMiddle(2),
+  rotation: [0, 20],
+  scale: [1, 1.3],
+});
+
+// When paragraph 2 reaches the middle, it settles back, over time, by turning and shrinking by
+// as much again, so it is at rest before it lands. Moves add up, and scales multiply.
+apple.Animate({
+  start: elementParagraphAtMiddle(2),
+  duration: "0.8s",
+  rotation: [0, -20],
+  scale: [1, 1 / 1.3],
+});
