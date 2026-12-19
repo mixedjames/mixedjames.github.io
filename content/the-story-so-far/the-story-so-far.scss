@@ -3,7 +3,8 @@
 /* A section that holds focus on its own: at least one screen tall, with its content centred
    both ways. For major section titles, short quotes and the like. */
 @include section("Full Screen Section Marker") {
-  @include full-screen;
+  // One and a half screens, so the parallax background has more scrolling in view.
+  @include full-screen(1.5);
   @include centred;
 
   // An explicit choice, for now: `centred` trims the first and last children's margins, and

@@ -230,7 +230,7 @@ These go inside a `section()`:
 
 | Mixin | What it does |
 |---|---|
-| `full-screen` | Makes the section at least one screen tall, and taller if its content needs it, as the title page is. It doesn't centre the content. |
+| `full-screen` | Makes the section at least one screen tall, and taller if its content needs it, as the title page is. `full-screen(1.5)` makes it at least one and a half screens tall, to give a moving background more room (see [Moving backgrounds](#moving-backgrounds)). It doesn't centre the content. |
 | `centred-vertically` | Centres the content up and down within the section. It only shows when the section is taller than its content, as with `full-screen`. |
 | `centred-horizontally` | Centres each line of text, including captions, and tables narrower than the column. (Images are always centred.) Table cells stay left-aligned. A list is centred as a block, with its items left-aligned so the numbers or bullets line up. |
 | `centred` | Both kinds of centring. |
@@ -651,8 +651,15 @@ picture in `assets` in `index.json`.
 - **Short, wide sections** can be wider than a picture scaled to `auto 120%`, which then
   repeats with a visible seam. For a 3:2 picture, that happens when a section is more than
   about twice as wide as it is tall.
-- **Phones show a narrow slice** of a landscape picture: about a sixth of its width at
-  390px. Choose pictures whose middle works on its own.
+- **Phones show a narrow slice** of a landscape picture: about a quarter of its width for a
+  one-screen section at 390px. Choose pictures whose middle works on its own.
+- **Taller sections** (`full-screen(1.5)`) keep the picture in view for longer and let it
+  drift further, but barely change how far away it seems: its speed is about 0.90 of the text's
+  for one screen, 0.88 for 1.5 and 0.87 for 2. For a stronger effect, use a bigger size, such as
+  `auto 140%`. Because the picture is sized to the section, a taller section scales it up: for
+  a 3:2 picture, a phone at 390px shows about 26% of its width at one screen, 17% at 1.5 and 13%
+  at 2, and a 1440×900 desktop needs a picture about 1620, 2430 and 3240 pixels wide to stay
+  sharp.
 - **Repeating textures** can move by `px` at any size, such as `backgroundY: ["0px", "300px"]`.
 - **A column-width panel:** to keep a section to the column's width, override its width and
   padding:

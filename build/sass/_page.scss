@@ -97,10 +97,22 @@
 // At least one screen tall, and taller if the content needs it, as the title page is. svh is
 // the screen's height with the browser's toolbars showing, so nothing jumps as they hide; vh
 // is the fallback for older browsers. Doesn't centre: add centred-vertically or centred.
-@mixin full-screen {
+//
+// $screens makes it at least that many screens tall instead, such as 1.5, to give a moving
+// background more scrolling while it is in view:
+//
+//   @include full-screen(1.5);
+//   → box-sizing: border-box; min-height: 150vh; min-height: 150svh;
+@mixin full-screen($screens: 1) {
+  @if meta.type-of($screens) != "number" or not math.is-unitless($screens) or $screens <= 0 {
+    @error "full-screen() takes a number of screens, more than 0 and without units, such as full-screen(1.5), not #{meta.inspect($screens)}";
+  }
+  @if $screens > 4 {
+    @warn "full-screen(#{$screens}) makes the section at least #{$screens} screens tall. Was that meant?";
+  }
   box-sizing: border-box;
-  min-height: 100vh;
-  min-height: 100svh;
+  min-height: $screens * 100vh;
+  min-height: $screens * 100svh;
 }
 
 // Centres the content up and down within the section's height. It only shows when the

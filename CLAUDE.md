@@ -450,7 +450,14 @@ These are agreed with the user:
       heading but not its section.
     - `full-screen` makes a section at least one screen tall, and taller if its content
       needs it, using the title page's rules (`border-box`, `100vh`, then `100svh`). It
-      doesn't centre.
+      doesn't centre. `full-screen($screens)` (December 2026) makes it at least that many
+      screens tall, for parallax sections that need more scrolling; a Sass error for anything
+      but a positive unitless number, a warning above 4. Pictures stay sized to the section
+      (the user's choice), so the recipe and the marker picture's checks still hold at any
+      height: speed `1 − 0.2·H/(V + H)` is 0.90, 0.88 and 0.87 at 1, 1.5 and 2 screens, but the
+      phone slice narrows and pictures must be larger (figures in the README). Sizing to the
+      screen instead was rejected: the picture couldn't cover a taller section, and
+      `background-attachment: fixed` fails on phones.
     - `text-band(colour, padding: 1.5rem)` puts a solid band behind a section's content, the
       full width of the screen, to keep text readable over a moving picture (December 2026,
       tried in `the-story-so-far`). Each child gets a filling `border-image` outset to

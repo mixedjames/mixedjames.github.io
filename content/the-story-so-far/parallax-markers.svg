@@ -11,8 +11,10 @@
        - END (red) has its bottom edge at the section's bottom edge as the section leaves at
          the top: 5/6 of the way down the picture.
 
-     On a phone only the middle quarter or so of the width shows (x 555 to 945), so every
-     label is inside that strip, and repeated near the edges for wide screens. The dashed
+     On a phone only a narrow strip in the middle shows: about x 555 to 945 for a one-screen
+     section, narrowing to about x 650 to 850 for a two-screen one (full-screen(2)), since the
+     picture is sized to the section. So every label is inside x 660 to 840, and repeated near
+     the edges for wide screens. The dashed
      vertical line marks the image's horizontal centre. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1000" viewBox="0 0 1500 1000"
      font-family="Helvetica, Arial, sans-serif" font-size="26">
@@ -32,20 +34,20 @@
   </g>
   <g fill="#8f8a7c">
     <g text-anchor="start">
-      <text x="575" y="92">10%</text><text x="575" y="192">20%</text>
-      <text x="575" y="292">30%</text><text x="575" y="392">40%</text>
-      <text x="575" y="592">60%</text><text x="575" y="692">70%</text>
-      <text x="575" y="792">80%</text><text x="575" y="892">90%</text>
+      <text x="660" y="92">10%</text><text x="660" y="192">20%</text>
+      <text x="660" y="292">30%</text><text x="660" y="392">40%</text>
+      <text x="660" y="592">60%</text><text x="660" y="692">70%</text>
+      <text x="660" y="792">80%</text><text x="660" y="892">90%</text>
       <text x="30" y="92">10%</text><text x="30" y="192">20%</text>
       <text x="30" y="292">30%</text><text x="30" y="392">40%</text>
       <text x="30" y="592">60%</text><text x="30" y="692">70%</text>
       <text x="30" y="792">80%</text><text x="30" y="892">90%</text>
     </g>
     <g text-anchor="end">
-      <text x="925" y="92">10%</text><text x="925" y="192">20%</text>
-      <text x="925" y="292">30%</text><text x="925" y="392">40%</text>
-      <text x="925" y="592">60%</text><text x="925" y="692">70%</text>
-      <text x="925" y="792">80%</text><text x="925" y="892">90%</text>
+      <text x="840" y="92">10%</text><text x="840" y="192">20%</text>
+      <text x="840" y="292">30%</text><text x="840" y="392">40%</text>
+      <text x="840" y="592">60%</text><text x="840" y="692">70%</text>
+      <text x="840" y="792">80%</text><text x="840" y="892">90%</text>
       <text x="1470" y="92">10%</text><text x="1470" y="192">20%</text>
       <text x="1470" y="292">30%</text><text x="1470" y="392">40%</text>
       <text x="1470" y="592">60%</text><text x="1470" y="692">70%</text>
@@ -60,8 +62,8 @@
   <!-- 50%: in the middle of the screen half way through. -->
   <line x1="0" y1="500" x2="1500" y2="500" stroke="#e0a526" stroke-width="4"/>
   <g fill="#e0a526" font-weight="bold">
-    <text x="575" y="490" text-anchor="start">50%</text>
-    <text x="925" y="490" text-anchor="end">50%</text>
+    <text x="660" y="490" text-anchor="start">50%</text>
+    <text x="840" y="490" text-anchor="end">50%</text>
     <text x="30" y="490" text-anchor="start">50%</text>
     <text x="1470" y="490" text-anchor="end">50%</text>
   </g>
