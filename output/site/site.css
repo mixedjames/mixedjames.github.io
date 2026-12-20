@@ -304,9 +304,9 @@ mark {
 
 /* Figures and tables */
 
-/* .svg-image is an SVG image the build inlined (build/svg.mjs). It is sized like an <img>,
-   from its width, height and viewBox, but has no panel: a drawing made for the site sets its
-   own background.
+/* .svg-image is an SVG image the build inlined (build/svg.mjs). It is sized and styled like
+   an <img>, from its width, height and viewBox: inlining is a build detail, invisible to
+   readers.
 
    Every image fits the column and is at most half the screen's height, scaled down in
    proportion: width: auto lets the height limit narrow an inline <svg> too, which would
@@ -322,10 +322,113 @@ img,
   height: auto;
 }
 
-img {
+/* Every image has a panel behind it, inlined or not, because Word images are often dark
+   artwork on a transparent background. A page turns it off, or changes its colour, with the
+   Sass image-panel() mixin. */
+img,
+.svg-image {
   background: var(--image-panel);
   border-radius: 2px;
 }
+
+/* An inlined SVG starts from what an SVG file shown as an <img> starts from: it is its own
+   document there, so it inherits nothing from the page. Inline, it would inherit the page's
+   colour, fonts, spacing and the rest, and change how it looks (currentColor turning light,
+   <text> turning into Garamond). So the inherited properties that can change how an SVG
+   looks are put back to their initial values on the root <svg>, and its contents inherit
+   those, unless they set their own.
+
+   The catch: an SVG may set a property as an attribute on its root, such as <svg fill="#333">,
+   and attributes lose to any rule in a stylesheet. So each property that has an attribute
+   is reset only on a root without that attribute, one rule each. A style attribute on the
+   root is safe either way, since it beats this stylesheet. :where() gives every rule no
+   specificity, so a page's own stylesheet overrides them without a contest.
+
+   Not reset, because they can't change how an SVG looks: text-align and text-indent (SVG
+   text is placed by its x, y and text-anchor), table, list, ruby and print properties, and
+   interaction (cursor, caret, user-select and the like). Nor -webkit-text-size-adjust: the
+   page's 100% stops iOS enlarging text, as it never does in an <img>. The page's lang still
+   reaches the SVG, since it is an attribute, not a style. */
+
+/* Properties with no attribute: reset on every inlined SVG. */
+:where(.svg-image) {
+  /* Inherited from :root as dark, which would make system colours light. */
+  color-scheme: normal;
+
+  font-feature-settings: normal;
+  font-kerning: auto;
+  font-optical-sizing: auto;
+  font-palette: normal;
+  font-size-adjust: none;
+  font-synthesis: weight style small-caps;
+  font-variation-settings: normal;
+
+  line-height: normal;
+  text-transform: none;
+  text-shadow: none;
+  text-orientation: mixed;
+  text-emphasis: none;
+  text-emphasis-position: over right;
+  text-underline-offset: auto;
+  text-underline-position: auto;
+  text-decoration-skip-ink: auto;
+  text-spacing-trim: normal;
+  text-autospace: normal;
+  -webkit-text-fill-color: currentcolor;
+  -webkit-text-stroke: 0 currentcolor;
+  -webkit-text-security: none;
+  -webkit-font-smoothing: auto;
+
+  /* Wrapping, for SVG text that wraps (inline-size, in browsers that support it). */
+  hyphens: manual;
+  hyphenate-character: auto;
+  hyphenate-limit-chars: auto;
+  overflow-wrap: normal;
+  word-break: normal;
+  line-break: auto;
+  text-wrap-style: auto;
+  tab-size: 8;
+}
+
+/* Properties with an attribute: reset only where the root doesn't set it. */
+:where(.svg-image:not([color])) { color: black; }
+:where(.svg-image:not([fill])) { fill: black; }
+:where(.svg-image:not([fill-opacity])) { fill-opacity: 1; }
+:where(.svg-image:not([fill-rule])) { fill-rule: nonzero; }
+:where(.svg-image:not([stroke])) { stroke: none; }
+:where(.svg-image:not([stroke-width])) { stroke-width: 1px; }
+:where(.svg-image:not([stroke-opacity])) { stroke-opacity: 1; }
+:where(.svg-image:not([stroke-linecap])) { stroke-linecap: butt; }
+:where(.svg-image:not([stroke-linejoin])) { stroke-linejoin: miter; }
+:where(.svg-image:not([stroke-miterlimit])) { stroke-miterlimit: 4; }
+:where(.svg-image:not([stroke-dasharray])) { stroke-dasharray: none; }
+:where(.svg-image:not([stroke-dashoffset])) { stroke-dashoffset: 0; }
+:where(.svg-image:not([marker-start])) { marker-start: none; }
+:where(.svg-image:not([marker-mid])) { marker-mid: none; }
+:where(.svg-image:not([marker-end])) { marker-end: none; }
+:where(.svg-image:not([paint-order])) { paint-order: normal; }
+:where(.svg-image:not([clip-rule])) { clip-rule: nonzero; }
+:where(.svg-image:not([color-interpolation])) { color-interpolation: sRGB; }
+:where(.svg-image:not([color-interpolation-filters])) { color-interpolation-filters: linearRGB; }
+:where(.svg-image:not([shape-rendering])) { shape-rendering: auto; }
+:where(.svg-image:not([image-rendering])) { image-rendering: auto; }
+:where(.svg-image:not([text-rendering])) { text-rendering: auto; }
+:where(.svg-image:not([visibility])) { visibility: visible; }
+:where(.svg-image:not([pointer-events])) { pointer-events: auto; }
+:where(.svg-image:not([font-family])) { font-family: initial; } /* The browser's default font. */
+:where(.svg-image:not([font-size])) { font-size: medium; }
+:where(.svg-image:not([font-style])) { font-style: normal; }
+:where(.svg-image:not([font-weight])) { font-weight: normal; }
+:where(.svg-image:not([font-stretch])) { font-stretch: normal; }
+:where(.svg-image:not([font-variant])) { font-variant: normal; }
+:where(.svg-image:not([letter-spacing])) { letter-spacing: normal; }
+:where(.svg-image:not([word-spacing])) { word-spacing: normal; }
+:where(.svg-image:not([text-anchor])) { text-anchor: start; }
+:where(.svg-image:not([dominant-baseline])) { dominant-baseline: auto; }
+:where(.svg-image:not([direction])) { direction: ltr; }
+:where(.svg-image:not([writing-mode])) { writing-mode: horizontal-tb; }
+/* white-space is an attribute in SVG 2, and xml:space (matched as [*|space]) sets it too. */
+:where(.svg-image:not([white-space]):not([*|space])) { white-space: normal; }
 
 figure {
   margin: 1.5rem 0;

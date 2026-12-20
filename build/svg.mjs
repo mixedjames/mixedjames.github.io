@@ -51,6 +51,206 @@ const LOADERS = /(?:^|[^\w-])(image-set|image|src|cross-fade|element|expression)
 // Every url(…), with its target in one of three forms: "…", '…' or bare.
 const URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s"')]*))\s*\)/gi;
 
+// --- Translating simple <style> rules (specs/svg-style-rules.md) ---
+//
+// Office writes a <style> into an icon recoloured with theme colours: one class per colour,
+// such as .MsftOfcThm_Accent1_Stroke_v2 { stroke:#156082; }. A <style> would reach the whole
+// page, so it is never inlined. When it holds only simple class rules, translateStyles() copies
+// each rule onto the elements it matches as presentation attributes and removes the <style>.
+// It does so only where the result renders exactly as the original: anything else is refused.
+// Values are checked against a small grammar, because a browser drops a value it can't read
+// from a stylesheet (keeping the element's attribute) but ignores it in an attribute (losing
+// the attribute it replaced).
+
+const NUMBER = String.raw`[+-]?(?:\d+(?:\.\d*)?|\.\d+)`;
+const isNumber = (value) => new RegExp(`^${NUMBER}$`).test(value);
+// A number, bare or in px, at least min.
+const isLength = (value, min = -Infinity) => {
+  const match = value.match(new RegExp(`^(${NUMBER})(?:px)?$`));
+  return match !== null && Number(match[1]) >= min;
+};
+
+// The CSS Color 4 named colours, plus transparent.
+const COLOUR_NAMES = new Set(`
+  aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue
+  blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk
+  crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki
+  darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen
+  darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue
+  dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite
+  gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki
+  lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan
+  lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen
+  lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen
+  magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen
+  mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream
+  mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid
+  palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum
+  powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown
+  seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen
+  steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow
+  yellowgreen transparent
+`.trim().split(/\s+/));
+
+// rgb() or rgba() in the comma form: three numbers or three percentages, then an optional
+// alpha number.
+const RGB = new RegExp(
+  `^rgba?\\(\\s*(?:${NUMBER}\\s*,\\s*${NUMBER}\\s*,\\s*${NUMBER}` +
+  `|${NUMBER}%\\s*,\\s*${NUMBER}%\\s*,\\s*${NUMBER}%)(?:\\s*,\\s*${NUMBER})?\\s*\\)$`,
+);
+
+const isColour = (value) =>
+  /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value) ||
+  RGB.test(value) ||
+  COLOUR_NAMES.has(value) ||
+  value.toLowerCase() === "currentcolor";
+
+const isPaint = (value) => value === "none" || isColour(value) || /^url\(#[^\s()"'\\]+\)$/.test(value);
+const oneOf = (...words) => (value) => words.includes(value);
+
+// The properties a rule may set, each with a test for its values and what to say if one fails.
+const STYLE_PROPERTIES = {
+  fill: [isPaint, "a colour, none, currentColor or url(#name)"],
+  stroke: [isPaint, "a colour, none, currentColor or url(#name)"],
+  color: [isColour, "a colour"],
+  "stop-color": [isColour, "a colour"],
+  opacity: [isNumber, "a number, such as 0.5"],
+  "fill-opacity": [isNumber, "a number, such as 0.5"],
+  "stroke-opacity": [isNumber, "a number, such as 0.5"],
+  "stop-opacity": [isNumber, "a number, such as 0.5"],
+  "stroke-width": [(value) => isLength(value, 0), "a number of 0 or more, bare or in px"],
+  "stroke-dashoffset": [(value) => isLength(value), "a number, bare or in px"],
+  "stroke-dasharray": [
+    (value) => value === "none" || value.split(/\s*,\s*|\s+/).every((part) => isLength(part, 0)),
+    "none, or numbers of 0 or more, bare or in px",
+  ],
+  "stroke-miterlimit": [(value) => isNumber(value) && Number(value) >= 1, "a number of 1 or more"],
+  "fill-rule": [oneOf("nonzero", "evenodd"), "nonzero or evenodd"],
+  "stroke-linecap": [oneOf("butt", "round", "square"), "butt, round or square"],
+  "stroke-linejoin": [oneOf("miter", "round", "bevel"), "miter, round or bevel"],
+  visibility: [oneOf("visible", "hidden", "collapse"), "visible, hidden or collapse"],
+};
+
+// The reason a declaration's value can't be translated, or null if it can.
+function valueRefusal(property, value) {
+  if (/^(?:inherit|initial|unset|revert|revert-layer)$/i.test(value)) {
+    return `<style> value "${quote(`${property}: ${value}`)}" is not allowed: ${value} doesn't work as an attribute`;
+  }
+  const [test, takes] = STYLE_PROPERTIES[property];
+  return test(value) ? null : `<style> value "${quote(`${property}: ${value}`)}" is not allowed: ${property} takes ${takes}`;
+}
+
+// Parses one <style>'s CSS into rules, { classes, declarations: [[property, value], …] }, in
+// source order. Returns { rules } or { reason }.
+function parseStyleRules(css) {
+  if (/\/\*(?![\s\S]*?\*\/)/.test(css)) return { reason: "<style> has a comment that never ends" };
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, " ");
+  for (const [char, what] of [["\\", "a backslash"], ["@", "an @ rule"], ["!", "!important"], ['"', "a quote"], ["'", "a quote"]]) {
+    if (text.includes(char)) return { reason: `<style> with ${what} is not allowed` };
+  }
+
+  const rules = [];
+  const RULE = /\s*([^{}]*)\{([^{}]*)\}/y;
+  let end = 0; // where the last rule read ends
+  for (let match; (match = RULE.exec(text)); end = RULE.lastIndex) {
+    const [, selector, body] = match;
+    const classes = [];
+    for (const part of selector.split(",")) {
+      const name = part.trim().match(/^\.(-?[A-Za-z_][A-Za-z0-9_-]*)$/);
+      if (!name) return { reason: `<style> rule "${quote(selector.trim())}" is not allowed: only single classes, such as .name` };
+      classes.push(name[1]);
+    }
+    const declarations = [];
+    for (const piece of body.split(";")) {
+      if (piece.trim() === "") continue;
+      const declaration = piece.match(/^\s*([a-z-]+)\s*:([\s\S]*)$/);
+      if (!declaration) return { reason: `<style> declaration "${quote(piece.trim())}" can't be read` };
+      const [, property, raw] = declaration;
+      const value = raw.trim();
+      if (!Object.hasOwn(STYLE_PROPERTIES, property)) return { reason: `<style> property ${property} is not allowed` };
+      if (value === "") return { reason: `<style> property ${property} has no value` };
+      const reason = valueRefusal(property, value);
+      if (reason) return { reason };
+      declarations.push([property, value]);
+    }
+    if (!declarations.length) return { reason: `<style> rule "${quote(selector.trim())}" is empty` };
+    rules.push({ classes, declarations });
+  }
+  const rest = text.slice(end).trim();
+  if (rest !== "") return { reason: `<style> text "${quote(rest)}" can't be read` };
+  return { rules };
+}
+
+// The properties an element's style attribute sets, each with every value it gives, in order.
+function inlineDeclarations(el) {
+  const found = new Map();
+  for (const piece of (el.getAttribute("style") ?? "").split(";")) {
+    const colon = piece.indexOf(":");
+    if (colon < 0) continue;
+    const property = piece.slice(0, colon).trim().toLowerCase();
+    if (!found.has(property)) found.set(property, []);
+    found.get(property).push(piece.slice(colon + 1).trim());
+  }
+  return found;
+}
+
+// Translates the SVG's <style> elements into presentation attributes and removes them.
+// Returns the reason it can't, or null. Changes the document only when it succeeds; a refused
+// SVG's document is thrown away anyway.
+function translateStyles(doc) {
+  const all = elementsOf(doc.documentElement);
+  // Only an SVG <style> styles the drawing. Anything else is left for refusal() to judge.
+  const styles = all.filter((el) => el.namespaceURI === SVG_NS && !el.prefix && el.localName === "style");
+  if (!styles.length) return null;
+
+  const rules = [];
+  for (const style of styles) {
+    for (const attr of Array.from(style.attributes)) {
+      if (attr.name !== "type" || attr.value !== "text/css") return `<style ${attr.name}="${quote(attr.value)}"> is not allowed`;
+    }
+    let css = "";
+    for (const node of Array.from(style.childNodes)) {
+      if (node.nodeType !== 3 && node.nodeType !== 4) return "<style> may hold only text";
+      css += node.data;
+    }
+    const parsed = parseStyleRules(css);
+    if (parsed.reason) return parsed.reason;
+    rules.push(...parsed.rules);
+  }
+
+  // Work out every element's attributes first, so a refusal leaves the document unchanged.
+  const changes = [];
+  for (const el of all) {
+    if (styles.includes(el)) continue;
+    const classes = new Set((el.getAttribute("class") ?? "").split(/\s+/).filter(Boolean));
+    if (!classes.size) continue;
+    // Equal specificity: the later rule wins, across <style> elements in document order.
+    const values = new Map();
+    for (const rule of rules) {
+      if (!rule.classes.some((name) => classes.has(name))) continue;
+      for (const [property, value] of rule.declarations) values.set(property, value);
+    }
+    const inline = inlineDeclarations(el);
+    for (const [property, value] of values) {
+      // An inline style beats a rule, but only with a value the browser accepts: one it
+      // drops lets the rule through, which an attribute can't reproduce.
+      if (inline.has(property)) {
+        for (const given of inline.get(property)) {
+          if (valueRefusal(property, given)) {
+            return `style="${quote(el.getAttribute("style"))}" sets ${property}, which a <style> rule sets too, to a value the build can't check`;
+          }
+        }
+        continue;
+      }
+      changes.push([el, property, value]);
+    }
+  }
+
+  for (const [el, property, value] of changes) el.setAttribute(property, value);
+  for (const style of styles) style.parentNode.removeChild(style);
+  return null;
+}
+
 // Shortens a value for a warning line.
 function quote(text) {
   return text.length > 60 ? `${text.slice(0, 57)}…` : text;
@@ -233,7 +433,8 @@ export async function inlineSvgs(html, { outDir, source, xmldom }) {
     let svg;
     if (!reason) {
       const parsed = parse(text, xmldom);
-      reason = parsed.reason ?? refusal(parsed.doc);
+      // Translate first, so translated values pass the same checks as the author's own.
+      reason = parsed.reason ?? translateStyles(parsed.doc) ?? refusal(parsed.doc);
       if (!reason) {
         svg = parsed.doc.documentElement;
         const prefix = `svg${count}-`;

@@ -230,6 +230,46 @@
   }
 }
 
+// The panel behind the images inside this section or element: none for no panel, or a
+// colour for a panel in that colour instead of the site's. Every image has the site's panel
+// by default, inlined SVG or not, because Word images are often dark artwork on a transparent
+// background; turn it off for drawings that set their own background or are meant to sit on
+// the page.
+//
+//   @include section("Kidney Scene") { @include image-panel(none); }
+//   → main section[data-word-style="Kidney Scene"] :is(img, .svg-image) {
+//       background: none;
+//       border-radius: 0;
+//     }
+//
+//   @include element("Diagram") { @include image-panel(#f4f2e6); }
+//   → main :not(section)[data-word-style=Diagram] :is(img, .svg-image) {
+//       background: #f4f2e6;
+//     }
+//
+// A colour may be one of the site's tokens, such as var(--field), so it follows the theme.
+// Like image-height(), it goes inside section(), or element() with the style of the image's
+// paragraph or figure. A coloured panel keeps the site's rounded corners.
+@mixin image-panel($panel) {
+  @if not & {
+    @error "image-panel() goes inside section() or element(), such as @include section(\"Kidney Scene\") { @include image-panel(none); }";
+  }
+  // var() arrives as an unquoted string, such as var(--field); inspect() keeps a quoted
+  // string's quotes, so "var(--field)" in quotes isn't taken for it.
+  $var: meta.type-of($panel) == "string" and string.index(meta.inspect($panel), "var(") == 1;
+  @if not ($panel == none or meta.type-of($panel) == "color" or $var) {
+    @error "image-panel() needs none, or a colour such as image-panel(#f4f2e6) or image-panel(var(--field)), not #{meta.inspect($panel)}";
+  }
+  :is(img, .svg-image) {
+    @if $panel == none {
+      background: none;
+      border-radius: 0;
+    } @else {
+      background: $panel;
+    }
+  }
+}
+
 // Centres the content both ways: centred-vertically and centred-horizontally together.
 // Written out rather than including both, which would repeat the section's rule in the CSS.
 @mixin centred {

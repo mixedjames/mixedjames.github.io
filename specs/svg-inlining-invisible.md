@@ -1,11 +1,12 @@
 # Spec: inlining is invisible
 
-Status: ready to plan (December 2026). The user chose the principle and the panel option (c
-below). Written for an agent picking this up without the conversation that produced it. Read
-`CLAUDE.md` first: its rules on working style (plan in numbered steps, one step at a time,
-wait for the go-ahead; never commit or push) and the testing checklist apply. Read
-`svg-inlining-and-parts.md` in this folder, which built the inlining in `build/svg.mjs`. Build
-this before `svg-style-rules.md`, which depends on it.
+Status: built (December 2026); see the roadmap entry in `CLAUDE.md`. The user chose the
+principle and the panel option (c below), `var(…)` in `image-panel()`, and no panel on
+`the-story-so-far`'s drawing. Written for an agent picking this up without the conversation
+that produced it. Read `CLAUDE.md` first: its rules on working style (plan in numbered
+steps, one step at a time, wait for the go-ahead; never commit or push) and the testing
+checklist apply. Read `svg-inlining-and-parts.md` in this folder, which built the inlining in
+`build/svg.mjs`. Build this before `svg-style-rules.md`, which depends on it.
 
 ## Background
 

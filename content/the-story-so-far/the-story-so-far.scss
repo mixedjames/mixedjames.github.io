@@ -33,6 +33,11 @@
   outline-offset: -1px;
 }
 
+/* The animated drawing is white lines made for the dark page, so it has no panel behind it. */
+@include section("Animated Images Section Marker") {
+  @include image-panel(none);
+}
+
 @include section("End of Content Section Marker") {
   @include full-screen;
   @include centred;

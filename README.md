@@ -139,8 +139,9 @@ still works.
 - **Captions:** use Word's Insert Caption. Figures and tables are numbered automatically.
 - **Images:** PNG, JPEG, GIF and SVG all work. Add alt text in Word, or the build warns. Every
   image fits the column and is at most half the screen's height, scaled down in proportion,
-  and centred if it is narrower than the column. A page's stylesheet can change the height
-  limit (see [Image sizes](#image-sizes)). SVG images are built into the page itself: see
+  and centred if it is narrower than the column, on a white panel. A page's stylesheet can
+  change the height limit and the panel (see [Image sizes](#image-sizes) and
+  [Image panels](#image-panels)). SVG images are built into the page itself: see
   [SVG images](#svg-images).
 - **Equations:** use Word's equation editor.
 
@@ -150,9 +151,12 @@ Word's temporary files (`~$*.docx`, `~WRL*.tmp`) are ignored by git.
 
 The build puts each SVG image into the page as the drawing itself, rather than as a picture
 file, so a page's script can find the parts inside it (see [Parts of drawings](#parts-of-drawings)).
-On the page it looks the same as a picture, but with no white panel behind it: a drawing made
-for the site sets its own background, and anything drawn in black on a see-through background
-will hardly show on the dark page.
+On the page it looks exactly the same as the file shown as a picture, white panel included:
+the page's colours and fonts don't reach into the drawing, and text in it keeps the SVG's own
+font, or the browser's default if it sets none. So whether the build puts in the drawing or
+the picture, readers see the same thing. Only your page's own stylesheet and script change
+it on purpose. For a drawing made for the dark page, turn the panel off with
+`image-panel(none)` (see [Image panels](#image-panels)).
 
 - **Naming parts:** a part's name is its ID, set in the SVG editor (in Inkscape, Object ▸
   Object Properties, or the `id` in Edit ▸ XML Editor). Word keeps the IDs when you place the
@@ -162,8 +166,8 @@ will hardly show on the dark page.
   Word drops, so they turn black, in Word too. Give such a marker an explicit fill in the
   editor's XML Editor, and place the SVG again.
 - **Colouring an icon in Word with a theme colour** makes Word add a `<style>` element to the
-  SVG, which the build refuses (see below), so it shows as a picture on a white panel. The
-  build warns `<style> is not allowed`. A colour outside the theme (More Colours) may avoid
+  SVG, which the build refuses (see below), so it shows as an ordinary picture. The build
+  warns `<style> is not allowed`. A colour outside the theme (More Colours) may avoid
   it; that is untested.
 - **What the build refuses:** because the drawing becomes part of the page, the build checks
   it first, and leaves it as an ordinary picture if anything in it could run a script, load
@@ -259,6 +263,30 @@ Images are scaled down in proportion, never wider than the column, and centred. 
 share of the screen's height with the browser's toolbars showing, so on a phone the image fits
 either way and doesn't change size as they hide. An image has no Word style of its own, so
 `image-height()` can't be used on its own, outside `section()` or `element()`.
+
+### Image panels
+
+Every image has a white panel behind it, because Word images are often dark artwork on a
+see-through background, which would hardly show on the dark page. A drawing made for the dark
+page, such as white lines, needs it turned off. Use `image-panel()` inside `section()` or
+`element()`, as with `image-height()`:
+
+```scss
+@include section("Kidney Scene") {
+  @include image-panel(none);          // no panel: the drawing sits on the page
+}
+
+@include element("Diagram") {
+  @include image-panel(#f4f2e6);       // a panel in another colour
+}
+
+@include element("Quiet Figure") {
+  @include image-panel(var(--field));  // or one of the site's colours
+}
+```
+
+`none` removes the panel and its rounded corners; a colour keeps the corners. Anything else
+stops the build with an error saying what `image-panel()` takes.
 
 ### Styling states
 
