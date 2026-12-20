@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Moving backgrounds</title>
   <link rel="stylesheet" href="../site/site.css">
+  <script type="module" src="../site/console.js"></script>
 <style>
 /* Temporary demo. Each scene's background is set here; the script only moves it. Every
    scene is found by its Word heading style. */
@@ -160,7 +161,7 @@ main :not(section)[data-word-style="Pinned Note"] {
 </section>
 </main>
 <script type="module" src="../site/scroll.js"></script>
-<script type="module">
+<script type="module" data-lesson-script="animate-demo.js" data-first-line="165">
 // Temporary demo of Animate() moving section backgrounds, with a pinned note that drops into a
 // space after one of the scenes. For checking on a phone. Each scene's background is set in
 // animate-demo.scss; this script only moves it.

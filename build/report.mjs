@@ -2,6 +2,12 @@
 // "warning: <where>: <message>". Shared by build.mjs and svg.mjs, so they all look alike and are
 // counted in one place.
 //
+// Each message is also kept as a record under the page the build is working on (startPage()),
+// so a page can carry its own messages for the console on the page (build/site/console.js),
+// when its index.json asks for them with "buildMessages": true. The page is given by the build,
+// not worked out from where, because a page's messages can name its index.json, its docx, or a
+// Sass partial it uses.
+//
 // In a terminal, warnings are yellow and errors bold red, so they stand out among the "built"
 // lines. Piped or redirected output stays plain text, and so does a terminal when NO_COLOR is
 // set to anything but an empty string (https://no-color.org).
@@ -19,14 +25,38 @@ function paint(code, text) {
 
 let warnings = 0;
 
+// The page the build is working on, named by its index.json (content/renal/index.json), and
+// every page's messages so far, in the order they were made.
+let currentPage = null;
+const records = new Map();
+
+// Files the messages that follow under page, until the next call.
+export function startPage(page) {
+  currentPage = page;
+}
+
+// The page's messages as records, keys in a fixed order: page, kind ("warning" or "debug"),
+// where, message. where and message are exactly as printed.
+export function messagesFor(page) {
+  return records.get(page) ?? [];
+}
+
+function keep(kind, where, message) {
+  if (currentPage === null) return;
+  if (!records.has(currentPage)) records.set(currentPage, []);
+  records.get(currentPage).push({ page: currentPage, kind, where, message });
+}
+
 // A warning about a page or a file. where names it, such as content/renal/content.docx.
 export function warning(where, message) {
   warnings++;
+  keep("warning", where, message);
   console.warn(paint(YELLOW, `warning: ${where}: ${message}`));
 }
 
 // Sass's @debug output, which an author asked for, so it is neither coloured nor counted.
 export function debug(where, message) {
+  keep("debug", where, message);
   console.warn(`debug: ${where}: ${message}`);
 }
 

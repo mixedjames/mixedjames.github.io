@@ -1,6 +1,6 @@
 // Runs every test: each folder's check.mjs, which needs Node and Pandoc only, then each
-// folder's pixels.mjs, which needs the tools named by TEST_TOOLS and says it is skipped when
-// that isn't set. Exits 1 if any test fails. Used by `npm test`.
+// folder's pixels.mjs and browser.mjs, which need the tools named by TEST_TOOLS and say they
+// are skipped when that isn't set. Exits 1 if any test fails. Used by `npm test`.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -13,7 +13,7 @@ const folders = fs.readdirSync(tests, { withFileTypes: true })
   .sort();
 
 let failed = [];
-for (const script of ["check.mjs", "pixels.mjs"]) {
+for (const script of ["check.mjs", "pixels.mjs", "browser.mjs"]) {
   for (const folder of folders) {
     const file = path.join(tests, folder, script);
     if (!fs.existsSync(file)) continue;

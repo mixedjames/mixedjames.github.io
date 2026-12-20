@@ -41,9 +41,13 @@ async function findPageConfigs(dir) {
 // The fields that each type of index.json may have. Any other field is an error, because it is
 // probably a typo.
 const fields = {
-  page: { required: ["type", "source", "output"], optional: ["style", "script", "date", "assets"] },
-  home: { required: ["type", "source", "output"], optional: ["style", "script", "assets"] },
+  page: { required: ["type", "source", "output"], optional: ["style", "script", "date", "assets", "buildMessages"] },
+  home: { required: ["type", "source", "output"], optional: ["style", "script", "assets", "buildMessages"] },
 };
+
+// Fields that are true or false rather than a string. "buildMessages": true puts the page's
+// build messages in the page, for the console on the page (build/site/console.js).
+const flagFields = ["buildMessages"];
 
 // Fields that name a file in the same directory as the index.json.
 const fileFields = ["source", "style", "script"];
@@ -101,7 +105,7 @@ function isDate(text) {
 
 async function readConfig(dir) {
   const file = path.join(dir, "index.json");
-  const name = path.relative(root, file);
+  const name = configName(dir);
   const fail = (message) => {
     throw new ContentError(`${name}: ${message}`);
   };
@@ -126,6 +130,10 @@ async function readConfig(dir) {
   }
   for (const [key, value] of Object.entries(config)) {
     if (key === "assets") continue; // A list, checked by checkAssets() below.
+    if (flagFields.includes(key)) {
+      if (typeof value !== "boolean") fail(`"${key}" must be true or false`);
+      continue;
+    }
     if (typeof value !== "string" || value === "") fail(`"${key}" must be a non-empty string`);
   }
   if ("assets" in config) await checkAssets(dir, config, fail);
@@ -259,13 +267,18 @@ async function buildPage(dir, config, css, extraArgs = []) {
     if (config.script) {
       const js = await readFile(path.join(dir, config.script), "utf8");
       const file = path.join(includes, "script.html");
-      // A literal </script> inside the source would end the inline element early.
-      await writeFile(file, `<script type="module">\n${js.replaceAll("</script", "<\\/script")}</script>\n`);
+      // A literal </script> inside the source would end the inline element early. The tag names
+      // the file, so the message console can report its errors by the file's own lines (see
+      // withLessonScriptLine()).
+      await writeFile(file, `<script type="module" ${LESSON_SCRIPT}="${escapeHtml(config.script).replaceAll('"', "&quot;")}">\n${js.replaceAll("</script", "<\\/script")}</script>\n`);
       args.push(`--include-after-body=${file}`);
       // The page's script is a module, so it runs in strict mode, after site/scroll.js, which
       // the template loads just before it and which defines Page.
       args.push("--variable=pagescript");
     }
+
+    // An empty element for the page's build messages, filled in below once they are all known.
+    if (config.buildMessages) args.push("--variable=buildmessages");
 
     // Pandoc runs from the page's output directory so that media links are relative. Its
     // warnings, and the Lua filter's, are reported as the build's own, naming the page.
@@ -273,10 +286,12 @@ async function buildPage(dir, config, css, extraArgs = []) {
     const { stderr } = await run("pandoc", args, { cwd: outDir });
     if (stderr) report.pandocMessages(source, stderr);
 
+    // Pandoc's page is finished in three steps, each needing the one before.
+    const pageFile = path.join(outDir, config.output);
+    let html = await readFile(pageFile, "utf8");
+
     // SVG images become the SVG itself, so page scripts can reach their parts. Done after
     // Pandoc, because the SVGs exist only once Pandoc has extracted them.
-    const pageFile = path.join(outDir, config.output);
-    const html = await readFile(pageFile, "utf8");
     if (html.includes(SVG_MARK)) {
       if (!xmldom) {
         try {
@@ -285,8 +300,16 @@ async function buildPage(dir, config, css, extraArgs = []) {
           throw new ContentError(`${path.relative(root, path.join(dir, config.source))} has SVG images, which need @xmldom/xmldom, which isn't installed: run npm ci`);
         }
       }
-      await writeFile(pageFile, await inlineSvgs(html, { outDir, source, xmldom }));
+      html = await inlineSvgs(html, { outDir, source, xmldom });
     }
+
+    // After inlining SVGs, the last step that can report a message.
+    if (config.buildMessages) html = withBuildMessages(html, report.messagesFor(configName(dir)));
+
+    // Last, because the steps before it change the page's lines.
+    if (config.script) html = withLessonScriptLine(html);
+
+    await writeFile(pageFile, html);
 
     // Assets keep their paths relative to the page, so the page's CSS and script can use the
     // same relative URLs as in content/. An asset removed from the list stays in output until
@@ -301,6 +324,37 @@ async function buildPage(dir, config, css, extraArgs = []) {
   }
 
   console.log(`built ${path.relative(root, path.join(outDir, config.output))}`);
+}
+
+// The page's index.json, relative to the repository, as report.mjs names the page.
+function configName(dir) {
+  return path.relative(root, path.join(dir, "index.json"));
+}
+
+// Fills the empty element head.html leaves for build messages with the page's messages, as
+// indented JSON. Every < is escaped (\u003c, which JSON reads back as <), so no message can
+// end the element early. The browser neither runs nor shows it.
+const BUILD_MESSAGES = "<script type=\"application/json\" data-build-messages></script>";
+function withBuildMessages(html, messages) {
+  const at = html.indexOf(BUILD_MESSAGES);
+  if (at === -1) throw new Error(`the page has no ${BUILD_MESSAGES} for its build messages`);
+  const json = JSON.stringify(messages, null, 2).replaceAll("<", "\\u003c");
+  const filled = BUILD_MESSAGES.replace("></", `>\n${json}\n</`);
+  return html.slice(0, at) + filled + html.slice(at + BUILD_MESSAGES.length);
+}
+
+// Marks the lesson script's tag with the line of the page its first line is on, so the message
+// console can turn a page line, as the browser reports an error in an inline script, into a
+// line of the lesson's own file: file line = page line - data-first-line + 1.
+const LESSON_SCRIPT = "data-lesson-script";
+function withLessonScriptLine(html) {
+  const tag = `<script type="module" ${LESSON_SCRIPT}=`;
+  const at = html.indexOf(tag);
+  if (at === -1) throw new Error(`the page has no ${tag} for its script`);
+  const end = html.indexOf(">", at);
+  // The script's first line is the line after its tag's.
+  const firstLine = html.slice(0, at).split("\n").length + 1;
+  return `${html.slice(0, end)} data-first-line="${firstLine}"${html.slice(end)}`;
 }
 
 function escapeHtml(text) {
@@ -405,6 +459,7 @@ for (const dir of pageDirs) {
 // mistake in one leaves the output untouched.
 const configs = [];
 for (const dir of pageDirs) {
+  report.startPage(configName(dir));
   const config = await readConfig(dir);
   configs.push({ dir, config, css: await readStyle(dir, config) });
 }
@@ -417,6 +472,7 @@ console.log(`copied ${path.relative(root, siteOutDir)}/`);
 const summaries = [];
 for (const { dir, config, css } of configs) {
   if (config.type !== "page") continue;
+  report.startPage(configName(dir));
   await buildPage(dir, config, css);
   summaries.push(await summarisePage(dir, config));
 }
@@ -426,7 +482,10 @@ await writeSearchIndex(pages);
 
 // The home page comes last, because it lists every other page.
 for (const { dir, config, css } of configs) {
-  if (config.type === "home") await buildPage(dir, config, css, homeListArgs(pages));
+  if (config.type !== "home") continue;
+  report.startPage(configName(dir));
+  await buildPage(dir, config, css, homeListArgs(pages));
 }
 
+report.startPage(null);
 report.summary();

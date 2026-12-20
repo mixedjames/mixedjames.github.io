@@ -13,6 +13,11 @@
 //   log      everything the build printed (its warnings are on standard error);
 //   status   the build's exit code;
 //   cleanup  a function deleting the copy (left in place when KEEP is set, for looking into).
+// For tests needing several lessons or several builds of one copy: scratchCopy() makes the
+// copy, addLesson(dir, { name, markdown, files, index }) adds a lesson as scratchBuild() does
+// (index holds fields to add to or replace in its index.json; a field set to undefined is left
+// out), and buildCopy(dir) builds it, returning dir, log, status and cleanup as above.
+//
 // scratchBuild() adds:
 //   page     the built lesson's HTML;
 //   warnings the build's warnings for the lesson's docx, each without its "warning: <docx>: "
@@ -65,11 +70,19 @@ export function scratchSite() {
   return build(copyRepository());
 }
 
-export function scratchBuild({ name, markdown, files = {} }) {
-  const dir = copyRepository();
+export function scratchCopy() {
+  return copyRepository();
+}
+
+export function buildCopy(dir) {
+  return build(dir);
+}
+
+export function addLesson(dir, { name, markdown, files = {}, index = {} }) {
   const lesson = path.join(dir, "content", name);
   const sources = path.join(dir, "test-sources", name);
   fs.mkdirSync(lesson, { recursive: true });
+  fs.mkdirSync(sources, { recursive: true });
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(sources, file)), { recursive: true });
     fs.writeFileSync(path.join(sources, file), text);
@@ -86,7 +99,13 @@ export function scratchBuild({ name, markdown, files = {} }) {
     source: `${name}.docx`,
     output: `${name}.html`,
     date: "2026-01-01",
+    ...index,
   }, null, 2) + "\n");
+}
+
+export function scratchBuild({ name, markdown, files = {} }) {
+  const dir = copyRepository();
+  addLesson(dir, { name, markdown, files });
 
   const result = build(dir);
   const prefix = `warning: content/${name}/${name}.docx: `;

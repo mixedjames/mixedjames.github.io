@@ -26,7 +26,7 @@ for how the build is used. Keep both up to date when behaviour changes.
 ```sh
 npm ci          # installs the pinned dependencies (once, and after package-lock.json changes)
 npm run build   # copies build/site/ to output/site/ and rebuilds every page
-npm test        # every tests/*/check.mjs; pixel tests too when TEST_TOOLS is set
+npm test        # every tests/*/check.mjs; pixel and browser tests too when TEST_TOOLS is set
 ```
 
 Requires Pandoc 3.x (tested with 3.8.2.1) and Node 20 or later. The npm dependencies are
@@ -38,20 +38,22 @@ watcher. Repeat builds must give byte-identical output.
 
 | Path | Role |
 |---|---|
-| `build/build.mjs` | Finds each `content/**/index.json`, reads each page's `style` (compiling `.scss` with Sass, loaded only when needed, with `build/sass/` on the load path, while checking, so Sass errors stop the build before anything is written), runs Pandoc per page, inlines the page's SVG images with `build/svg.mjs` (loading `@xmldom/xmldom` only when a page has one), copies each page's `assets` beside it, copies `build/site/` to `output/site/`, passes the `siteroot` variable (such as `../`) to the template |
+| `build/build.mjs` | Finds each `content/**/index.json`, reads each page's `style` (compiling `.scss` with Sass, loaded only when needed, with `build/sass/` on the load path, while checking, so Sass errors stop the build before anything is written), runs Pandoc per page, inlines the page's SVG images with `build/svg.mjs` (loading `@xmldom/xmldom` only when a page has one), copies each page's `assets` beside it, copies `build/site/` to `output/site/`, passes the `siteroot` variable (such as `../`) to the template. After Pandoc, in one read and write: SVG inlining, then the page's build messages into `head.html`'s empty element when `index.json` has `"buildMessages": true` (`withBuildMessages()`, every `<` as `\u003c`), then the lesson script's tag marked with `data-first-line` (`withLessonScriptLine()`), last because the steps before change the page's lines. Tells `report.mjs` which page it is on (`startPage()`) at the top of each pass |
 | `build/word.lua` | Pandoc filter, in passes: `Styles` (Word styles become classes, plus the exact style name in `data-word-style` for page scripts and the Sass mixins; SVG images get the private mark `data-svg-inline` for `svg.mjs`), `Notes` (counts notes and warns; they stay Pandoc's plain end-of-page notes), `Blocks` (caption numbers, scroll wrappers, `image-alone` on an image alone in its paragraph, for centring), `TitlePage` (moves the intro into the `titlepage` metadata field) |
-| `build/report.mjs` | The build's messages, used by `build.mjs` and `svg.mjs`: `warning(where, message)` as `warning: <where>: <message>`, Sass's `debug()`, `error()`, and Pandoc's and the Lua filter's `[WARNING]` lines turned into the same form, naming the page (continuation lines joined, anything unrecognised still reported). Yellow warnings and bold red errors only when standard error is a terminal and `NO_COLOR` is unset or empty; plain text when piped. Ends with a count of warnings (December 2026) |
+| `build/report.mjs` | The build's messages, used by `build.mjs` and `svg.mjs`: `warning(where, message)` as `warning: <where>: <message>`, Sass's `debug()`, `error()`, and Pandoc's and the Lua filter's `[WARNING]` lines turned into the same form, naming the page (continuation lines joined, anything unrecognised still reported). Yellow warnings and bold red errors only when standard error is a terminal and `NO_COLOR` is unset or empty; plain text when piped. Ends with a count of warnings (December 2026). Keeps every warning and `debug()` as a record `{ page, kind, where, message }` under the page `build.mjs` names with `startPage()`, by its `index.json` path, not worked out from `where` (a page's messages can name its `index.json`, its docx or a Sass partial); `messagesFor(page)` returns them |
 | `build/svg.mjs` | Inlines a page's SVG images after Pandoc has written it: finds each marked `<img>` in the exact form Pandoc writes, translates simple `<style>` rules into presentation attributes (`translateStyles()`, a small strict parser with a value grammar per property), checks the result against an allow-list (refusing, not cleaning, with one warning line), prefixes its IDs (`svg1-`, `svg2-`… by place on the page) and rewrites every reference, keeps each author ID in `data-svg-part`, adds `class="svg-image"` (plus the `<img>`'s classes), `role="img"` and the alt text as `aria-label`, and deletes media files whose every use was inlined |
 | `build/sass/_page.scss` | Sass mixins for page stylesheets (`@use "page" as *;`): `section()` and `element()` by Word style name, `state()` for `Class()` states, `full-screen`, `centred-vertically`, `centred-horizontally`, `centred`, `text-band`, `image-height()`, `image-panel()`. The only place page stylesheets' knowledge of Pandoc's markup lives. Build-time only |
 | `build/docx.lua` | Helpers shared by both Lua files for reading parts of the docx that Pandoc doesn't pass on (Tags, style names) |
 | `build/summary.lua` | Pandoc custom writer, run once more per page: title and subtitle as HTML and plain text, plus keywords from the docx Tags property via `pandoc.zip` |
 | `build/template.html` | Page structure, including the title page and scroll cue |
 | `build/home.html` | Home page structure: the same title page, then the list of pages from the `pages` variable |
-| `build/head.html` | Pandoc partial holding the whole `<head>`, included by both templates as `$head()$` |
+| `build/head.html` | Pandoc partial holding the whole `<head>`, included by both templates as `$head()$`. Loads `site/console.js` on every page, before any other script, and, with the `buildmessages` variable, holds the empty `<script type="application/json" data-build-messages>` that `build.mjs` fills |
 | `content/index.json`, `content/home.docx` | The home page. `home.docx` is a placeholder until the user writes it |
 | `build/site/` | Shared files: `site.css` (including the image panel and the reset that makes inlined SVGs start as standalone ones), `search.js` and self-hosted `fonts/` |
 | `build/site/search.js` | Home page search: fetches `search.json` on first keystroke, toggles `main.searching`, fills results from the `#search-result` template, keeps the query in `?q=` |
-| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. Unstyled parts are reached from styled ones: `SectionAfter()`, `SectionBefore()`, `Page.FirstSection()`, `Page.LastSection()`, and `Element({ type, index })` for tables, images, lists, paragraphs and table rows (`TYPES`). `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. `Animate()` moves properties from fixed lists (`PROPERTIES` for backgrounds and `ELEMENT_PROPERTIES` for other elements of the lesson, `DRAWING_PROPERTIES` for parts) through a range, or plays them over time (`playOverTime()`); each call adds layers to the member's motion: one `Motion` class holds the layer rules, with `PartMotion` writing parts' `transform` attributes and `ElementMotion` writing inline styles. The runtime's moves are lifted while ScrollTrigger measures (`liftMoves()`, `restoreMoves()`). `Class()` gives members a named state in `data-page-state` while a range is active. `Part(name)` finds parts of inlined SVG images by author ID (`data-svg-part`). An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included |
+| `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. Unstyled parts are reached from styled ones: `SectionAfter()`, `SectionBefore()`, `Page.FirstSection()`, `Page.LastSection()`, and `Element({ type, index })` for tables, images, lists, paragraphs and table rows (`TYPES`). `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. `Animate()` moves properties from fixed lists (`PROPERTIES` for backgrounds and `ELEMENT_PROPERTIES` for other elements of the lesson, `DRAWING_PROPERTIES` for parts) through a range, or plays them over time (`playOverTime()`); each call adds layers to the member's motion: one `Motion` class holds the layer rules, with `PartMotion` writing parts' `transform` attributes and `ElementMotion` writing inline styles. The runtime's moves are lifted while ScrollTrigger measures (`liftMoves()`, `restoreMoves()`). `Class()` gives members a named state in `data-page-state` while a range is active. `Part(name)` finds parts of inlined SVG images by author ID (`data-svg-part`). An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included. `console_.warn` and `console_.error` also hand each message (and an element or `Error` given with it) to the message console, through the reporter it claims from `console.js`; `Log()` doesn't |
+| `build/site/console.js` | The message console's collector, loaded on every page from `head.html` before `scroll.js` and the lesson script (modules run in page order). Decides on or off (`localhost`, `127.0.0.1`, `[::1]`, `file:`, `?pagedebug`, `?scrolldebug`; `?pagedebug=off` wins); off, it does nothing at all. On, it reads the inlined build messages, collects the runtime's through `claimReporter()` (given once, to `scroll.js`, so a lesson script importing it gets `null`), uncaught errors (with lines in the lesson's own file, from `data-lesson-script` and `data-first-line`), unhandled rejections, and `broken` messages (a `<script>` that failed to load, caught on the window while capturing; an uncaught `SyntaxError`), dropping uncaught errors after a broken one. Counts repeats. Imports `console-view.js` only when on. Nothing on `window` |
+| `build/site/console-view.js` | The message console's view, imported by `console.js` only when on: an `<aside class="message-console">` at the end of `<body>`, outside `<main>`, with a button (counts, or `Script didn't run`) and a panel listing messages most severe first. Opens by itself on an error or broken message until the author closes it. Text set as text, never HTML. Redraws once per microtask batch. Styled in `site.css` (Message console) |
 | `build/site/vendor/fuse-7.5.0/` | Fuse.js 7.5.0 (`fuse.min.mjs`, Apache 2.0 `LICENSE`), from the npm package. To upgrade, add a new versioned folder and change the import in `search.js` |
 | `build/site/vendor/gsap-3.15.1/` | GSAP 3.15.1 with ScrollTrigger: the five ES modules ScrollTrigger needs, copied unchanged from the npm package, plus `LICENSE.md` (GSAP's no-charge licence, terms at gsap.com). Imported only by `scroll.js`; never exposed to lesson scripts, because any public GSAP call becomes a compatibility burden. Use the ES modules, not `dist/`, whose builds put `gsap` and about 30 more names on `window`. To upgrade, add a new versioned folder and change the imports in `scroll.js` |
 | `content/test/` | Feature test page: formatting, styles, tables, images, notes |
@@ -59,8 +61,9 @@ watcher. Repeat builds must give byte-identical output.
 | `content/pin-demo/` | Temporary demo of `Pin()` with a drop zone, for checking on a phone. `?middle` holds the pin in the middle of the screen instead of at the bottom, to show the open issue with middle pins |
 | `content/animate-demo/` | Temporary demo of `Animate()` moving section backgrounds, for checking on a phone. Six scenes, each with its own Word heading style based on Heading 1 (`Gotcha Heading`, `Gentle Heading`, `Stronger Heading`, `Pan Heading`, `Texture Heading`, `Panel Heading`), styled with the Sass `section()` mixin and moved by `Animate()`: `cover` (the gotcha), the `auto 120%` and `auto 140%` recipes, a `cover` pan, a `px` texture and a column-width panel. A `Pinned Note` paragraph is held at the bottom of the screen and dropped after the Gentle scene. The style names were added to the docx's XML directly |
 | `content/the-story-so-far/` | An experiment: a plain lesson the user extends one feature at a time, to find where the features fall short. Its source is `content.docx`. A full-screen section (`Full Screen Section Marker`, styled in `the-story-so-far.scss`, with a debug outline for now). Its background is `parallax-markers.svg`, a test picture whose start, 50% and end markers show by eye whether the parallax (`auto 120%`, `backgroundY` from `100%` to `0%`) starts and ends on the section's edges, with the text on a full-screen-width `text-band`, then a plain Heading 1 section whose Table Grid table its script pins at the bottom of the screen and drops after the section, found with `SectionAfter()` and `Element({ type: "table", index: 0 })`. Its rows 1 and 2 are highlighted in turn with `Class("highlight", …)`, from when the top of the section's paragraph 1, then 2, reaches the middle of the screen, until the next one does or the section's bottom does (`state("highlight")` in the `.scss`). Then an `Animated Images Section Marker` section ("Animated images!"): an SVG drawing (`followMe1`, `arrow1` with an arrowhead marker, `animateMe1`; the author's Inkscape original is `drawing.svg`, not an asset), inlined by the build, with no panel (`image-panel(none)` on its section, since its lines are white), which the script pins at the bottom of the screen and drops after the section's last paragraph. When it is first held (the pin's start), `arrow1` draws `followMe1`: over 2s, linear, `followMe1` is drawn while `arrow1` follows its end (`startOnPath`, `orient`), both from one shared set of options so they keep in step (measured: 0.00px apart every frame). When paragraph 2's top reaches the middle of the screen, `animateMe1` makes a full turn over 1.5s. Then an `Animated elements section marker` section: an Office apple icon, pinned at the bottom of the screen and dropped after the section's last paragraph. As it is first held, it fades in (its whole block, with the pin's paper) and its picture slides in from `-150%`, over 0.8s; from paragraph 1's top reaching the middle of the screen to paragraph 2's, it turns 20° and grows 1.3×; when paragraph 2's top reaches the middle, it settles back over 0.8s, so it lands at rest. The user coloured the apple in Word with a theme colour, so its SVG has a `<style>`, which the build translates; it is inlined, with the panel, and its sequence is exactly as when it was an `<img>` (every state compared in 5px steps at all six widths). The user later added "Some more icons:" and a row of three Office icons (a bandage; an angel face and a badge, theme-coloured and translated too) after the section's paragraph 0, so the apple's paragraphs 1 and 2 are now that line and the icons row (a paragraph holding several images counts as a paragraph), and its turn runs over about 30px of scrolling; the script's comments still name "Mauris" and "Duis". Then a final section in `End of Content Section Marker` ("The end"), full-screen and centred, so the pins have somewhere to land |
-| `tests/` | Persistent automated tests (December 2026), never built or published. `run.mjs` (`npm test`) runs each folder's `check.mjs` (Node and Pandoc only), then each `pixels.mjs` (headless Chromium, skipped unless `TEST_TOOLS` names a folder outside the repo holding Playwright, pixelmatch and pngjs). `lib/scratch-build.mjs` runs the real build on a test lesson written as Markdown, in a temporary copy of the repo, so tests never touch `content/` or `output/` (`KEEP=1` keeps the copy). One folder per spec; `README.md` explains setup |
+| `tests/` | Persistent automated tests (December 2026), never built or published. `run.mjs` (`npm test`) runs each folder's `check.mjs` (Node and Pandoc only), then each `pixels.mjs` (headless Chromium, skipped unless `TEST_TOOLS` names a folder outside the repo holding Playwright, pixelmatch and pngjs). `lib/scratch-build.mjs` runs the real build on a test lesson written as Markdown, in a temporary copy of the repo, so tests never touch `content/` or `output/` (`KEEP=1` keeps the copy); `scratchCopy()`, `addLesson()` (with `index` fields to add or replace) and `buildCopy()` let a test add several lessons and build more than once. `browser.mjs` files are browser tests that compare no pixels, run after `pixels.mjs` with the same `TEST_TOOLS`. One folder per spec; `README.md` explains setup |
 | `tests/svg-style-rules/` | `cases.mjs`: 56 SVGs with their expected result (inlined, or the exact warning); `check.mjs` builds and checks them; `pixels.mjs` compares every translated case and every real SVG with a `<style>` in the repo's docx files against its original as an `<img>`, with deleting the `<style>` as a control |
+| `tests/message-console/` | `check.mjs`: build messages in pages (records, escaping, pages without the option unchanged, a bad value, repeat builds), about 2 seconds. `browser.mjs`: the console against the browser's console, opening and closing, the three broken cases, on and off by host and option, and layout on every page at six widths, about 13 seconds |
 | `tests/svg-inlining-invisible/` | `pixels.mjs`: the standing comparison of every inlined SVG on every page against its original as an `<img>` (see Testing) |
 | `output/` | Generated and committed. Never edit by hand |
 
@@ -505,6 +508,46 @@ These are agreed with the user:
     Labels: `part followMe1 in image #1 in Animated Images Section Marker #1`. `Log()`,
     `Class()`, `Animate()` (see Animating drawings) and triggers anchored on parts work;
     `Pin()` and a drop zone next to a part are errors.
+- **Message console (agreed and built December 2026, spec in `specs/message-console.md`):** the
+  page's build messages and the runtime's, together on the page, for authors checking a lesson
+  (often on a phone). Never for readers.
+  - **On** on a local preview (`localhost`, `127.0.0.1`, `[::1]`, `file:`) and anywhere with
+    `?pagedebug` or `?scrolldebug`; `?pagedebug=off` turns it off anywhere. Off, readers
+    download only `console.js`, which does nothing, and the page is unchanged. Chrome runs no
+    module scripts on `file:` pages, so `file:` is on the list harmlessly.
+  - **The look (the user's choice):** a pill in the bottom-left corner (`left: var(--gutter)`,
+    `bottom: 1.25rem`), mirroring the scroll cue; chosen over top-right and a left-edge tab,
+    knowing it covers the bottom-left corner of a pin held at the bottom on a phone. A panel up
+    to 60% of the screen from the bottom on phones, a card in the bottom-left corner from 40rem,
+    its header repeating the counts. Open Sans at 0.6rem, never hyphenated. Colours are
+    `--console-…` tokens.
+  - **Behaviour:** opens by itself on an error or a broken page, at load or while scrolling;
+    warnings only change the counts. Once closed by the author, it stays closed for that load.
+    Most severe first: broken, errors, warnings, Sass debug notes (listed, not counted); within
+    a kind, build messages first, then the runtime's in arrival order. Identical messages
+    (source, kind, where, text) are one item with ×count. `Log()` is left out. Everything still
+    reaches the browser's console.
+  - **Broken, a kind above error:** the page's script couldn't run at all: `scroll.js` or a file
+    the lesson imports failing to load, or a syntax error in the lesson. Reported as the one
+    cause; uncaught errors after it (`Page is not defined`) are left out of the console. The
+    browser reports any failure in a script's imports on the script's element without naming
+    the file, so the message says "`<file>`, or a file it imports" and points to the browser's
+    console. Accepted gaps: a `JSON.parse()` failure at run time also counts as broken; a missing
+    `console.js` reports nothing.
+  - **Build messages are opt-in per page** (`"buildMessages": true` in `index.json`, the user's
+    choice), inlined in the page as indented JSON (not a separate file, the user's choice; it
+    also works where `fetch()` can't). With the option on, a clean page gets `[]`, so the
+    console can say "not included" for pages without it. They are public in a published page's
+    source; documented for authors. `where` and `message` are word for word as the terminal
+    printed them.
+  - **Lines in the lesson's own file:** the lesson script is inline, so the build marks its tag
+    with `data-lesson-script` and `data-first-line` on every page with a script, whatever
+    `buildMessages` says. `//# sourceURL=` was rejected: it fixes runtime errors but not syntax
+    errors.
+  - **Linked messages:** the `Part()` error for a refused SVG names its file
+    (`media/image4.svg`), as the build's warning does.
+  - **Out of scope:** pointing at the element a message is about (kept with each message, so
+    it is cheap later); build errors that stop the build; readers; `Log()`.
 - **Page stylesheets (agreed and built December 2026):** a page's `style` may be plain
   CSS or Sass, so stylesheets can name parts of a lesson by Word style name, as scripts do,
   without depending on Pandoc's markup.
@@ -754,6 +797,13 @@ Open issues:
   `nil` keeps the original (why `Blocks.Para` returns the paragraph after marking an image).
 - **xmldom** reports undefined entities and malformed XML, but parses a DOCTYPE and processing
   instructions silently, so `svg.mjs` checks the document's nodes itself.
+- **Fixed elements never make a page scroll sideways:** a `position: fixed` button 120vw wide
+  left `scrollWidth` unchanged, so a `scrollWidth` check can't catch a console running off the
+  screen. `tests/message-console/browser.mjs` checks every part of it lies within the screen.
+- **A script's failed imports are reported on the script:** a module whose import fails to load
+  fires a plain `error` event on its own `<script>` element (reaching the window only while
+  capturing), without naming the file. An inline module's syntax error goes to the window's
+  `error` event, with its line counted from the top of the page.
 - **Every page already has an inline `<svg>`:** the scroll-cue chevron. Select inlined images
   by `.svg-image`, never bare `svg`.
 - **Inline and `<img>` SVGs rasterise slightly differently** in Chromium when scaled to a
@@ -833,6 +883,9 @@ Open issues:
      the Sass version, `build/sass/` and any partials it uses (Sass's `loadedUrls` lists
      them). For a page with SVG images, also the `@xmldom/xmldom` version and `build/svg.mjs`. `build/site/` is copied, not
      hashed per page.
+   - A skipped page must still report its build warnings: cache its `report.mjs` records,
+     print them again, and with `buildMessages` (part of `index.json`, so of the hash) write
+     them into the page again.
    - Delete output from pages that have been removed or renamed, and assets removed from
      `assets`.
    - Keep the cache in `.build-cache/`.
@@ -929,9 +982,11 @@ Open issues:
      both ways, jumps and landing identical to the `<img>` version at all six widths; the
      reviewer's marks reproduced (half faded and slid at 0.4s, 10° and 1.15 halfway, landing
      22px below the last paragraph to the pin's paper); `Part("Icons_Apple")` gives the root.
-   - Next: collect the runtime's errors and warnings into a collection, to show them in an
-     on-page display rather than the console (the user's wish, December 2026). Every message
-     already goes through `console_` in `scroll.js`, the one place to hook in.
+   - Done (December 2026, spec in `specs/message-console.md`): the message console, showing
+     build and runtime messages on the page (see the design decision). Tested by
+     `tests/message-console/` (both proved to fail: two build sabotages, ten browser ones), the
+     pixel tests unchanged, byte-identical rebuilds. Awaiting the user's check on their Android
+     phone. Later: pointing at the element a message is about.
    - Then: experiment with the lesson's drawing now the framework is in place.
    - Later: several background layers and a 3D crawl.
    - Open: middle pins (`"ecenter vcenter"`) work poorly with drop zones, since they hide the

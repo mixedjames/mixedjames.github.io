@@ -123,6 +123,7 @@
 // This is a module, so GSAP stays private to it: nothing it imports becomes a global. The
 // page's own script is a module too, which runs after this one, once Page exists.
 
+import { claimReporter } from "./console.js";
 import { gsap } from "./vendor/gsap-3.15.1/index.js";
 import { ScrollTrigger } from "./vendor/gsap-3.15.1/ScrollTrigger.js";
 
@@ -165,11 +166,20 @@ if (DEBUG) {
   document.documentElement.setAttribute("data-page-debug", "");
 }
 
-// Writes to the console with a prefix, so messages from the runtime are easy to spot.
+// Writes to the console with a prefix, so messages from the runtime are easy to spot. Errors
+// and warnings also go to the message console on the page (console.js), when it is on; Log()'s
+// tracing stays in the browser's console only.
+const reporter = claimReporter();
 const console_ = {
   log: (...args) => console.log("[Page]", ...args),
-  warn: (...args) => console.warn("[Page]", ...args),
-  error: (...args) => console.error("[Page]", ...args),
+  warn: (...args) => {
+    console.warn("[Page]", ...args);
+    reporter?.warn(...args);
+  },
+  error: (...args) => {
+    console.error("[Page]", ...args);
+    reporter?.error(...args);
+  },
 };
 
 // A section of the lesson: a heading and what follows it, up to the next heading of the same
@@ -509,8 +519,9 @@ function parts(members, args) {
       }
       if (image.localName === "img") {
         const src = image.getAttribute("src") ?? "";
+        // Named as the build's warning names it, media/image4.svg, so the two can be matched.
         const why = /\.svg$/i.test(src)
-          ? "is an SVG the build couldn't inline; see the build's warnings"
+          ? `is ${src.replace(/^\.\//, "")}, an SVG the build couldn't inline; see the build's warnings`
           : `is a ${/\.(\w+)$/.exec(src)?.[1].toUpperCase() ?? "picture"}, not an SVG`;
         console_.error(`Part(): ${member.label} ${why}, so it has no parts to find`, image);
         continue;

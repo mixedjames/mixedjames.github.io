@@ -40,9 +40,48 @@ needs; the pixel comparisons need a few more tools, installed outside the reposi
 Warnings don't stop the build. Each is one line naming the file it is about, such as
 `warning: content/renal/renal.docx: image has no alt text: media/image1.png`, and the build ends
 with a count, such as `3 warnings`. In a terminal, warnings are yellow and errors bold red;
-piped output, and a terminal with `NO_COLOR` set, stay plain text.
+piped output, and a terminal with `NO_COLOR` set, stay plain text. A page can also carry its
+own warnings, to show in the [message console](#the-message-console) on the page.
 
 Don't edit anything in `./output` by hand: the next build overwrites it.
+
+## The message console
+
+While you check a lesson, the page itself can show what went wrong: the build's warnings and
+the problems its script ran into, together, so you can see them on a phone too. Readers never
+see it.
+
+- **Where it appears:** on a local preview (`localhost`, `127.0.0.1` or `[::1]`, such as VS
+  Code's server), and anywhere with `?pagedebug` or `?scrolldebug` in the address, so you can
+  check a published lesson on your phone. `?pagedebug=off` hides it, even on a local preview,
+  so you can see the page as a reader does. (A page opened as a file, without a server, can't
+  run the site's scripts at all, so it shows neither the console nor any scrolling effects.)
+- **The button** sits in the bottom-left corner and counts the problems, such as
+  `2 errors · 1 warning`, or says `No problems`. Tap it to open the list. On a phone, it can
+  cover the corner of something held at the bottom of the screen.
+- **It opens by itself** when there is an error, at load or later as you scroll. Warnings
+  only change the count. Once you close it, it stays closed until you reload, though the count
+  still changes.
+- **The list** shows the most serious first: `Didn't run`, then errors, then warnings, then
+  Sass `@debug` notes (listed, not counted). Each says whether it came from the build, names
+  the file a build message is about, and gives the message in the same words as the terminal
+  or the browser's console. A message that happens several times is listed once, with a count
+  such as `×3`.
+- **What it collects from the page:** the `Page` runtime's errors and warnings (not `Log()`,
+  which stays in the browser's console), errors your script didn't catch, with the line in
+  your script's own file (`kidney.js line 8`), and promises rejected with nothing to handle
+  them. Everything still goes to the browser's console as well.
+- **`Didn't run`** means the page's script couldn't run at all: the runtime (`site/scroll.js`)
+  or a file your script imports couldn't be loaded, or your script has a syntax error, such as
+  a missing bracket. The console then shows that cause alone, not the errors it leads to (such
+  as `Page is not defined`). The browser can't say which imported file failed; its console
+  names it.
+- **Build messages** appear only for pages whose `index.json` has `"buildMessages": true`;
+  otherwise the console says they aren't included. The build writes them into the page, so
+  they are in a published page's source for anyone to see, file paths included. Turn the
+  option off before publishing if that matters.
+- Some problems link up: an SVG the build couldn't inline is a build warning naming its file,
+  such as `media/image4.svg`, and a `Part()` on it is an error naming the same file.
 
 ## Adding a page
 
@@ -68,6 +107,7 @@ Create a directory anywhere under `./content` and put an `index.json` in it:
 | `script` | No | A script, inlined at the end of the page as a module, so it runs in strict mode. It runs after the `Page` runtime, which it can use. |
 | `date` | No | The date the page was written, as `YYYY-MM-DD`. Pages are listed newest first. An undated page is listed last, and the build warns about it. |
 | `assets` | No | A list of files the page's stylesheet or script uses, such as background images, copied beside the page. See [Assets](#assets). |
+| `buildMessages` | No | `true` to put the build's warnings for this page into the page, for the [message console](#the-message-console). `false`, or leaving it out, puts nothing in the page. |
 
 The page is written to the same path within `./output` as its directory has within
 `./content`. For example, `content/renal/acid-base/` becomes `output/renal/acid-base/`.
@@ -108,7 +148,7 @@ yet delete its old copy from `./output`.
 }
 ```
 
-It takes `style`, `script` and `assets` like a page, but not `date`. In `home.docx`, write the site's
+It takes `style`, `script`, `assets` and `buildMessages` like a page, but not `date`. In `home.docx`, write the site's
 title and subtitle in Word's Title and Subtitle styles, followed by a short description. These
 form the title page. Below it, the build lists every page, newest first. Anything from the first
 Heading 1 onwards in `home.docx` is not shown.
@@ -467,7 +507,8 @@ drawing.Part("followMe1").Class("lit", { start: "etop vbottom", end: "ebottom vt
   mistype and a script that quietly does nothing gives no clue why.
 - A member that isn't an image or a part, such as a section or a table, is an error. So is an
   image that isn't an inlined SVG: the error says whether it is a PNG (or another kind of
-  picture) or an SVG the build refused, whose reason is in the build's warnings.
+  picture) or an SVG the build refused, naming its file (`media/image4.svg`) as the build's
+  warning about it does.
 - `Element()` and `Section()` on a part find nothing; `SectionAfter()` and `SectionBefore()`
   are errors, as for anything that isn't a section.
 - Parts work with `Log()` and `Class()`, which puts the state on the part itself, so the
@@ -994,6 +1035,8 @@ table.Element({ type: "row", index: 2 }).Class("highlight", {
 
 ### Checking
 
+- The [message console](#the-message-console) on the page lists the runtime's warnings and
+  errors, and any error in your script, with its line.
 - Open the browser's console to see `Log()` and any warnings or errors, all marked `[Page]`.
 - Add `?scrolldebug` to the address to mark the start and end of every trigger on the page,
   and to outline drop zones with a dashed line.
@@ -1031,12 +1074,12 @@ build before committing.
 | `content/` | Page sources: Word documents, `index.json` files, page CSS and JS |
 | `build/build.mjs` | The build script |
 | `build/svg.mjs` | Checks SVG images and puts them into the page (see [SVG images](#svg-images)) |
-| `build/report.mjs` | The build's warnings and errors: one form, colour in a terminal, and the closing count |
+| `build/report.mjs` | The build's warnings and errors: one form, colour in a terminal, and the closing count. It also keeps each page's messages, for pages that carry them |
 | `build/word.lua` | Pandoc filter that turns Word's output into clean HTML |
 | `build/sass/` | The Sass mixins that page stylesheets use (`_page.scss`). Used only by the build |
 | `build/docx.lua` | Helpers for reading parts of the docx that Pandoc doesn't pass on |
 | `build/summary.lua` | Pandoc writer that summarises a page (title, subtitle, keywords) for the home page and search |
-| `build/site/` | Files shared by every page, copied to `output/site/`: `site.css`, `search.js`, `scroll.js` (the `Page` runtime for page scripts), the fonts and `vendor/` |
+| `build/site/` | Files shared by every page, copied to `output/site/`: `site.css`, `search.js`, `scroll.js` (the `Page` runtime for page scripts), `console.js` and `console-view.js` (the [message console](#the-message-console)), the fonts and `vendor/` |
 | `build/site/vendor/` | Third-party libraries, each in a folder named with its version, with its licence |
 | `build/template.html` | The HTML template for pages |
 | `build/home.html` | The HTML template for the home page |

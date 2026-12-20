@@ -5,8 +5,8 @@ as when a feature was built. Nothing here is built or published: the build reads
 `content/`.
 
 ```sh
-npm test                                  # every check.mjs; pixels.mjs say they are skipped
-TEST_TOOLS=~/mixedjames-test-tools npm test   # every test, pixel comparisons included
+npm test                                  # every check.mjs; browser tests say they are skipped
+TEST_TOOLS=~/mixedjames-test-tools npm test   # every test, browser tests included
 ```
 
 ## How a test works
@@ -18,6 +18,8 @@ Each feature has a folder, named after its spec in `specs/`:
   touches `content/` or `output/`, and checks the result.
 - `pixels.mjs`, where there is one, compares screenshots in headless Chromium. It needs
   Playwright, pixelmatch and pngjs.
+- `browser.mjs`, where there is one, checks behaviour in headless Chromium without comparing
+  pixels. It needs Playwright, through the same `TEST_TOOLS`.
 
 Each script can be run on its own (`node tests/svg-style-rules/check.mjs`) and exits 1 on a
 failure. Set `KEEP=1` to keep the temporary copy and look into it; the script prints where it
@@ -55,3 +57,15 @@ npx playwright install chromium
   - `pixels.mjs` checks that every translated case, and every SVG with a `<style>` in the
     repository's own docx files, looks exactly like its original file as an `<img>`.
   - Add a case to `cases.mjs` for every change to what is translated or refused.
+- **`message-console/`** (`specs/message-console.md`): the message console on the page.
+  - `check.mjs` builds three lessons and checks that each page with `"buildMessages": true`
+    carries exactly its own build messages, word for word as the terminal printed them (a Sass
+    warning from a partial included), escaped so none can end its element; that a page without
+    it is unchanged; that a bad value stops the build; and that repeat builds are identical.
+    About 2 seconds.
+  - `browser.mjs` builds the site with four lessons full of mistakes and checks the console
+    against the browser's own: every message listed and counted, most serious first, opening by
+    itself on errors (at load and while scrolling) and staying closed once closed, one
+    `Didn't run` message for each broken page without its knock-on errors, off on a published
+    host and with `?pagedebug=off`, and, on every page at six widths, no sideways scroll, no
+    part of the console off screen, and nothing in `<main>` moved. About 13 seconds.

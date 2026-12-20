@@ -216,6 +216,15 @@ gives an element a named state while the reader is in a range, such as highlight
 row as the paragraph about it passes the middle of the screen. As with `Animate()`, the script
 says when, and the page's stylesheet says what the state looks like.
 
+Authors check lessons on the page, often on a phone, so a message console on the page shows
+the build's warnings and the runtime's problems together. It is for authors only: shown on a
+local preview or with `?pagedebug` in the address, never to readers. It opens by itself on an
+error, and lists the most serious first. A page whose script couldn't run at all (the runtime
+or an import missing, or a syntax error) is reported as that one cause, not its knock-on
+errors. Build messages reach the page only when its `index.json` asks for them
+(`"buildMessages": true`), since they are then public in the page's source. Lesson scripts
+can't read or change the console.
+
 Top-level sections span the full width of the screen, with their content in the text column,
 so a section's background fills the screen.
 
@@ -236,7 +245,9 @@ The build system should operate in two modes:
 The build is a small Node script. A page is rebuilt when a hash of its inputs changes: its
 docx, css, js and `index.json`, the shared template and filters, the Pandoc version, and the
 versions of Sass and the XML parser. Output
-from pages that have been renamed or removed is deleted.
+from pages that have been renamed or removed is deleted. A page skipped as unchanged must still
+report its build warnings: the cache keeps them, and the build prints them again and, with
+`buildMessages`, puts them in the page again.
 
 Word creates hidden temporary files while editing (`~$*`, `~WRL*.tmp`). These must not trigger
 rebuilds and must not be committed. Watch mode therefore reacts only to `index.json` files and

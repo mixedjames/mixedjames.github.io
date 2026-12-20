@@ -116,6 +116,12 @@
   --field-border: var(--rule);
   --image-panel: #fff; /* Word images are often dark artwork on a transparent background. */
 
+  /* The message console, for authors only (console-view.js). */
+  --console-paper: #24221e;
+  --console-border: #4a463e;
+  --console-error: #e8836f;
+  --console-warning: #d9b75f;
+
   --serif: "EB Garamond", Garamond, Georgia, serif;
   --sans: "Open Sans", "Helvetica Neue", Arial, sans-serif;
 
@@ -130,6 +136,11 @@
   --field: #f4f2e6;
   --field-border: var(--rule);
   --image-panel: transparent;
+
+  --console-paper: #f4f2e6;
+  --console-border: #cfcdbf;
+  --console-error: #b23a24;
+  --console-warning: #8a6a12;
 
   color-scheme: light;
 }
@@ -802,4 +813,163 @@ math {
 .home.searching .scroll-cue,
 .home.searching .lessons {
   display: none;
+}
+
+/* Message console
+
+   For authors only: shown on a local preview, or with ?pagedebug in the address, by
+   console-view.js, which adds it at the end of <body>, outside <main>. Fixed above the page, so
+   it takes no space and moves nothing. The button sits in the bottom-left corner, clear of the
+   scroll cue in the bottom right. */
+
+.message-console {
+  /* Messages quote code and file names, so never hyphenated, whatever the page's text is. */
+  hyphens: manual;
+  font-family: var(--sans);
+  font-size: 0.6rem; /* 13.2px */
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.message-console-button {
+  position: fixed;
+  left: var(--gutter);
+  bottom: 1.25rem;
+  z-index: 10000;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--console-border);
+  border-radius: 999px;
+  background: var(--console-paper);
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.message-console[data-worst="warning"] .message-console-button {
+  color: var(--console-warning);
+  border-color: currentColor;
+}
+
+.message-console[data-worst="error"] .message-console-button,
+.message-console[data-worst="broken"] .message-console-button {
+  color: var(--console-error);
+  border-color: currentColor;
+  font-weight: 600;
+}
+
+.message-console[data-open] .message-console-button {
+  display: none;
+}
+
+/* The panel rises from the bottom of the screen, up to 60% of its height, and scrolls on its
+   own. It isn't an ancestor of the page's content, so its overflow makes no difference to
+   pinning. */
+.message-console-panel {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10000;
+  max-width: 40rem;
+  max-height: 60vh;
+  max-height: 60svh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid var(--console-border);
+  background: var(--console-paper);
+  box-shadow: 0 -0.5rem 1.5rem rgb(0 0 0 / 0.4);
+}
+
+@media (min-width: 40rem) {
+  .message-console-panel {
+    left: var(--gutter);
+    bottom: var(--gutter);
+    border: 1px solid var(--console-border);
+    border-radius: 6px;
+  }
+}
+
+.message-console-panel[hidden] {
+  display: none;
+}
+
+.message-console-header {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--console-border);
+  background: var(--console-paper);
+}
+
+.message-console-title {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 600;
+  line-height: inherit;
+}
+
+.message-console-close {
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--console-border);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.message-console-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message-console-item,
+.message-console-empty {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--console-border);
+}
+
+.message-console-empty {
+  color: var(--muted);
+}
+
+.message-console-kind {
+  margin-right: 0.5em;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.message-console-item[data-kind="warning"] .message-console-kind {
+  color: var(--console-warning);
+}
+
+.message-console-item[data-kind="error"] .message-console-kind,
+.message-console-item[data-kind="broken"] .message-console-kind {
+  color: var(--console-error);
+}
+
+.message-console-count {
+  margin-right: 0.5em;
+  color: var(--muted);
+}
+
+.message-console-where {
+  display: block;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.message-console-message {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.message-console-note {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  color: var(--muted);
 }

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Story So Far…</title>
   <link rel="stylesheet" href="../site/site.css">
+  <script type="module" src="../site/console.js"></script>
 <style>
 /* A section that holds focus on its own: at least one screen tall, with its content centred
    both ways. For major section titles, short quotes and the like. */
@@ -107,6 +108,16 @@ main [data-page-state~=highlight] {
   background: var(--field);
 }
 </style>
+  <script type="application/json" data-build-messages>
+[
+  {
+    "page": "content/the-story-so-far/index.json",
+    "kind": "warning",
+    "where": "content/the-story-so-far/content.docx",
+    "message": "image has no alt text: media/image2.svg"
+  }
+]
+</script>
 </head>
 <body>
 <main>
@@ -195,7 +206,7 @@ main [data-page-state~=highlight] {
 </section>
 </main>
 <script type="module" src="../site/scroll.js"></script>
-<script type="module">
+<script type="module" data-lesson-script="the-story-so-far.js" data-first-line="210">
 // The section after the full-screen one: the table section, which has no style of its own.
 const tableSection = Page.Section("Full Screen Section Marker").SectionAfter();
 const table = tableSection.Element({ type: "table", index: 0 });
