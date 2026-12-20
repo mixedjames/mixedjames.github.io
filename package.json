@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build/build.mjs"
+    "build": "node build/build.mjs",
+    "test": "node tests/run.mjs"
   },
   "dependencies": {
     "@xmldom/xmldom": "0.9.12",

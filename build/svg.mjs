@@ -6,6 +6,10 @@
 // refused, not cleaned: it stays an <img>, the mark is removed, and the build warns with the
 // first reason. Cleaning would hide surprises from the author.
 //
+// The one exception is translation where nothing is lost: simple <style> rules, as Office
+// writes them for theme colours, become presentation attributes first (translateStyles()),
+// and the result goes through the same checks. Nothing is ever removed to make an SVG pass.
+//
 // Each inlined SVG gets:
 //   - its IDs prefixed (svg1-, svg2-… by the image's place on the page), with every reference
 //     to them rewritten, so two SVGs on one page can't clash;

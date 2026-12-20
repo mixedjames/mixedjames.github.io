@@ -1,7 +1,7 @@
 # Spec: accepting simple `<style>` rules in SVG images
 
-Status: ready to build (December 2026). The user chose the approach (option 1 below); the
-subset and value grammar were refined against the real files. Written for an agent picking
+Status: built (December 2026); see the roadmap entry in `CLAUDE.md`. The user chose the
+approach (option 1 below); the subset and value grammar were refined against the real files. Written for an agent picking
 this up without the conversation that produced it. Read `CLAUDE.md` first: its rules on working
 style (plan in numbered steps, one step at a time, wait for the go-ahead; never commit or push)
 and the testing checklist apply. Read `svg-inlining-and-parts.md` in this folder, which built
@@ -179,6 +179,9 @@ and scaled 1.15 halfway from paragraph 1 to 2, 19.5° and 1.29 just before parag
 after, landing 22px below the last paragraph).
 
 ## Testing
+
+The cases below, and the pixel comparison, are kept in `tests/svg-style-rules/` and run by
+`npm test` (see `tests/README.md`).
 
 - **Rendering, in two stages:**
   - **The translation alone,** before `svg-inlining-invisible.md` is built: for the three real

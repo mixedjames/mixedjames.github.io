@@ -26,6 +26,7 @@ for how the build is used. Keep both up to date when behaviour changes.
 ```sh
 npm ci          # installs the pinned dependencies (once, and after package-lock.json changes)
 npm run build   # copies build/site/ to output/site/ and rebuilds every page
+npm test        # every tests/*/check.mjs; pixel tests too when TEST_TOOLS is set
 ```
 
 Requires Pandoc 3.x (tested with 3.8.2.1) and Node 20 or later. The npm dependencies are
@@ -40,7 +41,7 @@ watcher. Repeat builds must give byte-identical output.
 | `build/build.mjs` | Finds each `content/**/index.json`, reads each page's `style` (compiling `.scss` with Sass, loaded only when needed, with `build/sass/` on the load path, while checking, so Sass errors stop the build before anything is written), runs Pandoc per page, inlines the page's SVG images with `build/svg.mjs` (loading `@xmldom/xmldom` only when a page has one), copies each page's `assets` beside it, copies `build/site/` to `output/site/`, passes the `siteroot` variable (such as `../`) to the template |
 | `build/word.lua` | Pandoc filter, in passes: `Styles` (Word styles become classes, plus the exact style name in `data-word-style` for page scripts and the Sass mixins; SVG images get the private mark `data-svg-inline` for `svg.mjs`), `Notes` (counts notes and warns; they stay Pandoc's plain end-of-page notes), `Blocks` (caption numbers, scroll wrappers, `image-alone` on an image alone in its paragraph, for centring), `TitlePage` (moves the intro into the `titlepage` metadata field) |
 | `build/report.mjs` | The build's messages, used by `build.mjs` and `svg.mjs`: `warning(where, message)` as `warning: <where>: <message>`, Sass's `debug()`, `error()`, and Pandoc's and the Lua filter's `[WARNING]` lines turned into the same form, naming the page (continuation lines joined, anything unrecognised still reported). Yellow warnings and bold red errors only when standard error is a terminal and `NO_COLOR` is unset or empty; plain text when piped. Ends with a count of warnings (December 2026) |
-| `build/svg.mjs` | Inlines a page's SVG images after Pandoc has written it: finds each marked `<img>` in the exact form Pandoc writes, checks the extracted SVG against an allow-list (refusing, not cleaning, with one warning line), prefixes its IDs (`svg1-`, `svg2-`… by place on the page) and rewrites every reference, keeps each author ID in `data-svg-part`, adds `class="svg-image"` (plus the `<img>`'s classes), `role="img"` and the alt text as `aria-label`, and deletes media files whose every use was inlined |
+| `build/svg.mjs` | Inlines a page's SVG images after Pandoc has written it: finds each marked `<img>` in the exact form Pandoc writes, translates simple `<style>` rules into presentation attributes (`translateStyles()`, a small strict parser with a value grammar per property), checks the result against an allow-list (refusing, not cleaning, with one warning line), prefixes its IDs (`svg1-`, `svg2-`… by place on the page) and rewrites every reference, keeps each author ID in `data-svg-part`, adds `class="svg-image"` (plus the `<img>`'s classes), `role="img"` and the alt text as `aria-label`, and deletes media files whose every use was inlined |
 | `build/sass/_page.scss` | Sass mixins for page stylesheets (`@use "page" as *;`): `section()` and `element()` by Word style name, `state()` for `Class()` states, `full-screen`, `centred-vertically`, `centred-horizontally`, `centred`, `text-band`, `image-height()`, `image-panel()`. The only place page stylesheets' knowledge of Pandoc's markup lives. Build-time only |
 | `build/docx.lua` | Helpers shared by both Lua files for reading parts of the docx that Pandoc doesn't pass on (Tags, style names) |
 | `build/summary.lua` | Pandoc custom writer, run once more per page: title and subtitle as HTML and plain text, plus keywords from the docx Tags property via `pandoc.zip` |
@@ -57,7 +58,10 @@ watcher. Repeat builds must give byte-identical output.
 | `content/non-inferiority-trials/` | A real lesson |
 | `content/pin-demo/` | Temporary demo of `Pin()` with a drop zone, for checking on a phone. `?middle` holds the pin in the middle of the screen instead of at the bottom, to show the open issue with middle pins |
 | `content/animate-demo/` | Temporary demo of `Animate()` moving section backgrounds, for checking on a phone. Six scenes, each with its own Word heading style based on Heading 1 (`Gotcha Heading`, `Gentle Heading`, `Stronger Heading`, `Pan Heading`, `Texture Heading`, `Panel Heading`), styled with the Sass `section()` mixin and moved by `Animate()`: `cover` (the gotcha), the `auto 120%` and `auto 140%` recipes, a `cover` pan, a `px` texture and a column-width panel. A `Pinned Note` paragraph is held at the bottom of the screen and dropped after the Gentle scene. The style names were added to the docx's XML directly |
-| `content/the-story-so-far/` | An experiment: a plain lesson the user extends one feature at a time, to find where the features fall short. Its source is `content.docx`. A full-screen section (`Full Screen Section Marker`, styled in `the-story-so-far.scss`, with a debug outline for now). Its background is `parallax-markers.svg`, a test picture whose start, 50% and end markers show by eye whether the parallax (`auto 120%`, `backgroundY` from `100%` to `0%`) starts and ends on the section's edges, with the text on a full-screen-width `text-band`, then a plain Heading 1 section whose Table Grid table its script pins at the bottom of the screen and drops after the section, found with `SectionAfter()` and `Element({ type: "table", index: 0 })`. Its rows 1 and 2 are highlighted in turn with `Class("highlight", …)`, from when the top of the section's paragraph 1, then 2, reaches the middle of the screen, until the next one does or the section's bottom does (`state("highlight")` in the `.scss`). Then an `Animated Images Section Marker` section ("Animated images!"): an SVG drawing (`followMe1`, `arrow1` with an arrowhead marker, `animateMe1`; the author's Inkscape original is `drawing.svg`, not an asset), inlined by the build, with no panel (`image-panel(none)` on its section, since its lines are white), which the script pins at the bottom of the screen and drops after the section's last paragraph. When it is first held (the pin's start), `arrow1` draws `followMe1`: over 2s, linear, `followMe1` is drawn while `arrow1` follows its end (`startOnPath`, `orient`), both from one shared set of options so they keep in step (measured: 0.00px apart every frame). When paragraph 2's top reaches the middle of the screen, `animateMe1` makes a full turn over 1.5s. Then an `Animated elements section marker` section: an Office apple icon, pinned at the bottom of the screen and dropped after the section's last paragraph. As it is first held, it fades in (its whole block, with the pin's paper) and its picture slides in from `-150%`, over 0.8s; from paragraph 1's top reaching the middle of the screen to paragraph 2's, it turns 20° and grows 1.3×; when paragraph 2's top reaches the middle, it settles back over 0.8s, so it lands at rest. The user coloured the apple in Word with a theme colour, so the build refuses it (`<style>`) and it shows on a white panel, for now. Then a final section in `End of Content Section Marker` ("The end"), full-screen and centred, so the pins have somewhere to land |
+| `content/the-story-so-far/` | An experiment: a plain lesson the user extends one feature at a time, to find where the features fall short. Its source is `content.docx`. A full-screen section (`Full Screen Section Marker`, styled in `the-story-so-far.scss`, with a debug outline for now). Its background is `parallax-markers.svg`, a test picture whose start, 50% and end markers show by eye whether the parallax (`auto 120%`, `backgroundY` from `100%` to `0%`) starts and ends on the section's edges, with the text on a full-screen-width `text-band`, then a plain Heading 1 section whose Table Grid table its script pins at the bottom of the screen and drops after the section, found with `SectionAfter()` and `Element({ type: "table", index: 0 })`. Its rows 1 and 2 are highlighted in turn with `Class("highlight", …)`, from when the top of the section's paragraph 1, then 2, reaches the middle of the screen, until the next one does or the section's bottom does (`state("highlight")` in the `.scss`). Then an `Animated Images Section Marker` section ("Animated images!"): an SVG drawing (`followMe1`, `arrow1` with an arrowhead marker, `animateMe1`; the author's Inkscape original is `drawing.svg`, not an asset), inlined by the build, with no panel (`image-panel(none)` on its section, since its lines are white), which the script pins at the bottom of the screen and drops after the section's last paragraph. When it is first held (the pin's start), `arrow1` draws `followMe1`: over 2s, linear, `followMe1` is drawn while `arrow1` follows its end (`startOnPath`, `orient`), both from one shared set of options so they keep in step (measured: 0.00px apart every frame). When paragraph 2's top reaches the middle of the screen, `animateMe1` makes a full turn over 1.5s. Then an `Animated elements section marker` section: an Office apple icon, pinned at the bottom of the screen and dropped after the section's last paragraph. As it is first held, it fades in (its whole block, with the pin's paper) and its picture slides in from `-150%`, over 0.8s; from paragraph 1's top reaching the middle of the screen to paragraph 2's, it turns 20° and grows 1.3×; when paragraph 2's top reaches the middle, it settles back over 0.8s, so it lands at rest. The user coloured the apple in Word with a theme colour, so its SVG has a `<style>`, which the build translates; it is inlined, with the panel, and its sequence is exactly as when it was an `<img>` (every state compared in 5px steps at all six widths). The user later added "Some more icons:" and a row of three Office icons (a bandage; an angel face and a badge, theme-coloured and translated too) after the section's paragraph 0, so the apple's paragraphs 1 and 2 are now that line and the icons row (a paragraph holding several images counts as a paragraph), and its turn runs over about 30px of scrolling; the script's comments still name "Mauris" and "Duis". Then a final section in `End of Content Section Marker` ("The end"), full-screen and centred, so the pins have somewhere to land |
+| `tests/` | Persistent automated tests (December 2026), never built or published. `run.mjs` (`npm test`) runs each folder's `check.mjs` (Node and Pandoc only), then each `pixels.mjs` (headless Chromium, skipped unless `TEST_TOOLS` names a folder outside the repo holding Playwright, pixelmatch and pngjs). `lib/scratch-build.mjs` runs the real build on a test lesson written as Markdown, in a temporary copy of the repo, so tests never touch `content/` or `output/` (`KEEP=1` keeps the copy). One folder per spec; `README.md` explains setup |
+| `tests/svg-style-rules/` | `cases.mjs`: 56 SVGs with their expected result (inlined, or the exact warning); `check.mjs` builds and checks them; `pixels.mjs` compares every translated case and every real SVG with a `<style>` in the repo's docx files against its original as an `<img>`, with deleting the `<style>` as a control |
+| `tests/svg-inlining-invisible/` | `pixels.mjs`: the standing comparison of every inlined SVG on every page against its original as an `<img>` (see Testing) |
 | `output/` | Generated and committed. Never edit by hand |
 
 - The `master` branch holds the old 2019 Jekyll site. Never delete it.
@@ -409,7 +413,11 @@ These are agreed with the user:
     uses. Not fetched at runtime (lookups would turn asynchronous and the page would shift).
     The `<svg>` replaces the `<img>` in place, so figures, captions and `imageBlock()` work as
     before. Serialised in its own form, not reformatted.
-  - **Refuse, don't clean:** an SVG failing the allow-list stays an `<img>` and the build warns
+  - **Refuse, or translate when nothing is lost** (the principle since December 2026; it was
+    "refuse, don't clean"): parts of an SVG are never removed to make it pass. Translating is
+    allowed only where the result renders identically; so far only simple `<style>` rules
+    (below).
+  - **Refusing:** an SVG failing the allow-list stays an `<img>` and the build warns
     with the first reason (`warning: <docx>: media/imageN.svg not inlined: <reason>`); the
     build doesn't fail. Allowed elements: `svg`, `g`, `defs`, `symbol`, `use`, `title`, `desc`,
     shapes, `text`, `tspan`, `marker`, gradients, `stop`, `pattern`, `clipPath`, `mask`.
@@ -420,8 +428,40 @@ These are agreed with the user:
     ignoring spaces and control characters; `image-set()`, `image()`, `src()`, `cross-fade()`,
     `element()`, `expression()`; `@` and backslashes in `style`; DOCTYPEs, processing
     instructions other than the XML declaration; duplicate IDs; over 1 MiB; anything xmldom
-    reports. Comments and CDATA are kept. No `<style>` element, since its rules would reach the
-    whole page; none of the real SVGs needs it.
+    reports. Comments and CDATA are kept. No `<style>` element reaches the page, since its
+    rules would reach the whole page and clash between SVGs.
+  - **Simple `<style>` rules (agreed and built December 2026, spec in
+    `specs/svg-style-rules.md`):** Office writes one when an author recolours an icon with a
+    theme colour. `translateStyles()` copies each rule onto the elements it matches as
+    presentation attributes and removes the `<style>`, before `refusal()`, so translated values
+    (`url(#…)`) pass the same checks and ID prefixing as the author's own. Not a scoped
+    `<style>`: attributes can't clash, need no selector parsing beyond the trivial, and lose to
+    any page CSS, so page stylesheets can still restyle parts.
+    - **The subset:** `<style>` with no attribute but `type="text/css"`, holding only text or
+      CDATA (an XML comment inside is refused); CSS comments; selectors that are one class or a
+      comma list of them (`-?[A-Za-z_][A-Za-z0-9_-]*`); lower-case properties from a fixed list
+      (`fill`, `stroke`, their opacities, `fill-rule`, `stroke-width`, `-linecap`, `-linejoin`,
+      `-miterlimit`, `-dasharray`, `-dashoffset`, `opacity`, `color`, `stop-color`,
+      `stop-opacity`, `visibility`; real files use only `fill` and `stroke`). Refused outright:
+      `@`, `!`, quotes, backslashes, empty rules or values, anything unreadable.
+    - **Values follow a grammar per property** (`STYLE_PROPERTIES`), because a browser drops a
+      value it can't read from a stylesheet, keeping the element's attribute, but ignores it in
+      an attribute, losing the attribute it replaced. Colours: hex (3, 4, 6, 8 digits),
+      comma-form `rgb()`/`rgba()`, CSS Color 4 names, `currentColor`; paints add `none` and
+      `url(#name)` alone; numbers without exponents, lengths bare or `px` only, with lower
+      limits (widths and dashes 0, miter limit 1); fixed keyword lists, lower case; opacities as
+      numbers, not percentages (uneven support in attributes). CSS-wide keywords (`inherit`…)
+      are refused: SVG 2 doesn't allow them in attributes. Values are written trimmed, not
+      normalised.
+    - **Precedence:** a rule replaces the element's attribute; the later rule wins (across
+      `<style>` elements in document order, and within a rule); a property set in the
+      element's `style` attribute is left alone, but only if that value passes the grammar
+      too, or the SVG is refused, since a browser would drop it and apply the rule. Rules
+      reach children by inheritance as before. `class` attributes are kept; rules matching
+      nothing go silently with the `<style>`. Nothing is written until every element passes.
+    - **Real files** (December 2026): the lesson's apple, angel face and badge. Each rule
+      repeats the element's own attribute exactly, so translation changes no value; it only
+      removes the `<style>`.
   - **`@xmldom/xmldom`** (MIT, no dependencies), the second npm dependency, agreed for this.
     DOMPurify was rejected: it needs a DOM, so `jsdom`. Checked: its only `require`s are its own
     files, and it never expands or fetches entities ("entity not found").
@@ -671,10 +711,9 @@ Open issues:
   overflow; `overflow-x: clip` stops only sideways scrolling). Measured: a 2000px move added
   1,890px. Documented for authors; related to the end-of-page open issue.
 - **Word's theme colours add a `<style>`** to an SVG (classes such as
-  `.MsftOfcThm_Text2_…_Fill_v2`, duplicating the path's own `fill` and `stroke` attributes),
-  so the build refuses it and it stays an `<img>` with the white panel. Seen with the lesson's
-  apple. A colour outside the theme may avoid it (untested); accepting Word's pattern would be
-  an exception to refuse-don't-clean and needs the user's decision.
+  `.MsftOfcThm_Text2_…_Fill_v2`, duplicating the path's own `fill` and `stroke` attributes).
+  The build translates it (see Simple `<style>` rules). A `<style>` beyond the subset is still
+  refused, and the SVG stays an `<img>`.
 - **SVG's older types:** `getScreenCTM()` returns an `SVGMatrix` and `getPointAtLength()` an
   `SVGPoint`; neither takes a `DOMMatrix` (`multiply()` and `matrixTransform()` throw "not of
   type 'SVGMatrix'"). `scroll.js` converts with `DOMMatrix.fromMatrix()` and
@@ -733,7 +772,14 @@ Open issues:
 
 ## Testing
 
+- **Persistent tests live in `tests/`** (December 2026; before then every test was a
+  throwaway script in a scratchpad, so earlier specs' tests are gone). Run `npm test` after
+  changing the build, and with `TEST_TOOLS` set before reporting a feature done. When a spec's
+  tests can be automated, add a folder named after the spec, with a `check.mjs` that needs
+  only Node and Pandoc wherever possible; one-off investigation still belongs in the
+  scratchpad. Prove each new test can fail.
 - Install Playwright in the session scratchpad, never in the repo, and use headless Chromium.
+  For `tests/`, point `TEST_TOOLS` at that install (its folder holds `node_modules`).
 - Check widths 360, 390, 768 (the home list's 48em breakpoint), 1100, 1152 and 1440px.
 - On every page, check:
   - the page doesn't scroll sideways (`scrollWidth` equals the viewport width);
@@ -752,7 +798,9 @@ Open issues:
   comparing down and up states inside a margin, where they differ by design. Measure timing
   frame by frame in the page, recording from before the scroll, or an in-out ease's slow start
   makes its start look late.
-- **Inlined SVGs against `<img>`** (December 2026, `specs/svg-inlining-invisible.md`): for
+- **Inlined SVGs against `<img>`** (December 2026, `specs/svg-inlining-invisible.md`),
+  automated as `tests/svg-inlining-invisible/pixels.mjs` (about 20 seconds; run it after any
+  change to the build, `site.css` or a page's images): for
   every `.svg-image` on every page, at all six widths, screenshot its box plus 8px as built,
   then swap the `<svg>` for an `<img>` of the original file (extracted from the docx; served by
   request routing, never written to `output/`) with the same classes and inline style, shoot
@@ -763,8 +811,14 @@ Open issues:
   CSS (see the rasterising gotcha). A case passes within the control plus max(10 pixels, 10%)
   and an identical box. A live failure whose static case passes is the script's own work
   (`the-story-so-far`'s moved arrow): look at its diff image. Prove a new check can fail, for
-  example by building once without the reset (all six leak drawings then failed). Thresholds
+  example by building once without the reset (all six leak drawings then failed), or without
+  the panel on `.svg-image` (72 of 120 comparisons then fail). Thresholds
   hide subtle colours (a `var(--field)` panel counted as 0), so check panels by pixel colour.
+  The test matches each inlined SVG to its original by shape (element names and path data),
+  finds held ranges by a coarse scan then halving, and runs six pages at a time. Console
+  errors fail it; warnings (such as `test`'s range that the page is too short to finish) are
+  reported as notes. The scratch lesson of six leak drawings and the panel colour check were
+  not kept.
 - Headless Chromium can't show how `100svh` behaves on an iPhone, or how text renders on a real
   screen. Ask the user to check on a device.
 
@@ -862,6 +916,19 @@ Open issues:
      and `style` values kept, a page rule winning), panels on both kinds of image, every Sass
      error through the build, every page's screenshots before and after (only the three
      images' panels changed), byte-identical rebuilds.
+   - Done (December 2026, spec in `specs/svg-style-rules.md`): simple `<style>` rules
+     translated into attributes, so theme-coloured Office icons are inlined; the principle is
+     now "refuse, or translate when nothing is lost". Tested: 56 SVGs through the real
+     pipeline (Markdown to docx with Pandoc, then the real build on a scratch copy), 21
+     translated and 35 refused, each with its exact warning; the 21 and the lesson's three
+     icons pixel-identical to their `<img>` (0 pixels, anti-aliasing counted, bare page),
+     while deleting the `<style>` instead changed 19 of the 24; a translated `url(#…)`
+     prefixed, and one naming no ID refused by the existing check. The build with and without
+     the translation differs only in the three icons; rebuilds byte-identical. In the lesson:
+     the standing comparison passes for the three icons; the apple's every state in 5px steps
+     both ways, jumps and landing identical to the `<img>` version at all six widths; the
+     reviewer's marks reproduced (half faded and slid at 0.4s, 10° and 1.15 halfway, landing
+     22px below the last paragraph to the pin's paper); `Part("Icons_Apple")` gives the root.
    - Next: collect the runtime's errors and warnings into a collection, to show them in an
      on-page display rather than the console (the user's wish, December 2026). Every message
      already goes through `console_` in `scroll.js`, the one place to hook in.

@@ -98,6 +98,9 @@ honouring anything the author's SVG sets itself.
 
 ## Testing
 
+The comparison is kept as `tests/svg-inlining-invisible/pixels.mjs` and run by `npm test`
+when `TEST_TOOLS` is set (see `tests/README.md`).
+
 - **The comparison:** a small scratch harness (Playwright, in the scratchpad) that, for a given
   page, finds each `.svg-image`, takes its original file (copy it before the build deletes
   it, or extract it from the docx), and screenshots both in the same place and at the same

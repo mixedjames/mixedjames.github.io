@@ -33,6 +33,10 @@ fetches its search index.
 The build checks every `index.json` before it writes anything. A mistake, such as an unknown
 field, a missing file or an invalid date, stops the build with a one-line error naming the file.
 
+To check the build after changing it, run `npm test`. It needs nothing beyond what the build
+needs; the pixel comparisons need a few more tools, installed outside the repository (see
+[tests/README.md](tests/README.md)).
+
 Warnings don't stop the build. Each is one line naming the file it is about, such as
 `warning: content/renal/renal.docx: image has no alt text: media/image1.png`, and the build ends
 with a count, such as `3 warnings`. In a terminal, warnings are yellow and errors bold red;
@@ -166,9 +170,10 @@ it on purpose. For a drawing made for the dark page, turn the panel off with
   Word drops, so they turn black, in Word too. Give such a marker an explicit fill in the
   editor's XML Editor, and place the SVG again.
 - **Colouring an icon in Word with a theme colour** makes Word add a `<style>` element to the
-  SVG, which the build refuses (see below), so it shows as an ordinary picture. The build
-  warns `<style> is not allowed`. A colour outside the theme (More Colours) may avoid
-  it; that is untested.
+  SVG, with one rule per colour, such as `.MsftOfcThm_Accent1_Stroke_v2 { stroke:#156082; }`.
+  The build turns rules this simple into the drawing's own colour attributes and removes the
+  `<style>`, so the icon is put in as a drawing, looks exactly the same, and its parts can be
+  found. Anything beyond simple rules is refused (see below).
 - **What the build refuses:** because the drawing becomes part of the page, the build checks
   it first, and leaves it as an ordinary picture if anything in it could run a script, load
   something from elsewhere or reach outside the drawing. It refuses, rather than removing the
@@ -181,13 +186,35 @@ it on purpose. For a drawing made for the dark page, turn the panel off with
   It allows shapes (`path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`),
   text (`text`, `tspan`), structure (`svg`, `g`, `defs`, `symbol`, `use`, `title`, `desc`),
   markers, gradients, patterns, clip paths and masks. It refuses everything else, including
-  `<script>`, `<style>`, `<image>`, `<foreignObject>`, links (`<a>`) and animation elements;
+  `<script>`, `<image>`, `<foreignObject>`, links (`<a>`) and animation elements; `<style>`,
+  unless its rules are simple (below);
   any `on…` attribute; `data-` attributes; elements and attributes from other namespaces,
   such as Inkscape's own; links and `url(…)` that don't name a part of the same drawing, such
   as `url(#gradient1)`; `javascript:` and `data:` anywhere; `@`, backslashes and CSS functions
   that load files in `style` attributes; DOCTYPEs and processing instructions; duplicate IDs;
   and files over 1 MiB. An image the build refused works as an ordinary picture, but its parts
   can't be found.
+- **Simple `<style>` rules:** a `<style>` is translated only when nothing is lost, so the
+  drawing looks exactly as it did. That means:
+  - selectors that are single classes, or lists of them (`.a`, `.a, .b`);
+  - the properties `fill`, `stroke`, `fill-opacity`, `stroke-opacity`, `opacity`,
+    `fill-rule`, `stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`,
+    `stroke-dasharray`, `stroke-dashoffset`, `color`, `stop-color`, `stop-opacity` and
+    `visibility`;
+  - plain values: colours (`#4E95D9`, `rgb(…)`, names such as `teal`, `currentColor`), `none`,
+    `url(#name)`, numbers (bare or in `px`) and the usual keywords (`round`, `evenodd`…);
+  - comments and CDATA.
+
+  Anything else is refused with the first problem, for example:
+
+  ```
+  warning: content/renal/renal.docx: media/image3.svg not inlined: <style> rule ".a path" is not allowed: only single classes, such as .name
+  ```
+
+  That includes other selectors, `@` rules, `!important`, quotes, backslashes, `inherit` and
+  the other CSS-wide keywords, other units such as `em`, and percentages for opacity. Rules
+  on elements that also set the property in their own `style` attribute are left to that
+  attribute, as in a browser.
 - An SVG image's title (from Word's alt text title field) is dropped. Its alt text is kept.
 ## Page stylesheets
 
