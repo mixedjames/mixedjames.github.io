@@ -1,6 +1,6 @@
 # Spec: animating page elements as drawing parts are animated
 
-Status: built and tested (December 2026), awaiting the user's check on their Android phone. Was: ready to plan. Decisions marked **Decided** were settled with the user,
+Status: built and tested (December 2026), and checked by the user on their Android phone. Was: ready to plan. Decisions marked **Decided** were settled with the user,
 or proposed and not objected to. Written for an agent picking this up without the
 conversation that produced it. Read `CLAUDE.md` first: its rules on working style (plan in
 numbered steps, one step at a time, wait for the go-ahead; never commit or push), the

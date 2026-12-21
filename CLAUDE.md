@@ -991,7 +991,7 @@ Open issues:
      ways with timed animations settled, jumps, composition, a moving target, a turning group,
      durations, eases, hovering inside the margin, turning round, loading by link, idle
      writes, every error message) and in the lesson (every step held, exact landing,
-     byte-identical rebuild). Awaiting the user's check on their Android phone.
+     byte-identical rebuild). The user checked it on their Android phone (December 2026).
    - Done (December 2026, spec in `specs/page-element-animation.md`): animating page elements
      (`opacity`, `x`, `y`, `rotation`, `scale`) and backgrounds as stacking layers through one
      shared `Motion`; `overflow-x: clip` on `<main>`; moving anchors lifted while measuring;
@@ -1002,8 +1002,8 @@ Open issues:
      moving anchors (1,122 failures before the fix, none after), off-screen plays, pins with
      moves against the same pins without (every box identical), every existing page unchanged,
      the drawing trace unchanged, byte-identical rebuilds. In the lesson: 5px steps both ways
-     and jumps, held and landed exactly, at rest on landing. Awaiting the user's check on their
-     Android phone.
+     and jumps, held and landed exactly, at rest on landing. The user checked it on their
+     Android phone (December 2026).
    - Done (December 2026, spec in `specs/svg-inlining-invisible.md`): inlining made invisible
      to readers. The panel on every image and `image-panel()` (`none`, a colour or `var(…)`);
      the reset of inherited styles on inlined SVGs; `the-story-so-far`'s drawing panel turned
@@ -1032,13 +1032,13 @@ Open issues:
    - Done (December 2026, spec in `specs/message-console.md`): the message console, showing
      build and runtime messages on the page (see the design decision). Tested by
      `tests/message-console/` (both proved to fail: two build sabotages, ten browser ones), the
-     pixel tests unchanged, byte-identical rebuilds. Awaiting the user's check on their Android
-     phone. Later: pointing at the element a message is about.
+     pixel tests unchanged, byte-identical rebuilds. The user checked it on their Android
+     phone (December 2026). Later: pointing at the element a message is about.
    - Done (December 2026, spec in `specs/page-menu.md`): the page menu, landing on section links,
      and the closer fix. Tested by `tests/page-menu/`, each check proved to fail; section links
      also sampled, and the home page's cases run, in Firefox and WebKit; no element of any
-     lesson moved, except the chevron. Awaiting the user's check on their Android phone. Next
-     for the menu: a search box and related pages; perhaps folding.
+     lesson moved, except the chevron. The user checked it on their Android phone and it all
+     works well (December 2026). Next for the menu: a search box and related pages; perhaps folding.
    - Then: experiment with the lesson's drawing now the framework is in place.
    - Later: several background layers and a 3D crawl.
    - Open: middle pins (`"ecenter vcenter"`) work poorly with drop zones, since they hide the

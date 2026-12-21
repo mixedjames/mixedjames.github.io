@@ -1,6 +1,6 @@
 # Spec: a page menu, starting with navigation
 
-Status: built (December 2026), in seven steps. Awaiting the user's check on their Android phone.
+Status: built (December 2026), in seven steps, and checked by the user on their Android phone.
 What turned out differently is under "As built", at the end. Decisions marked **Decided** were settled with the user. Those marked
 **Proposed** are Claude's, for the user to confirm or change as they come up. Written for an
 agent picking this up without the conversation that produced it. Read `CLAUDE.md` first: its

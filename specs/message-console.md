@@ -1,7 +1,7 @@
 # Spec: a message console for build and runtime messages
 
 Status: built (December 2026), in five steps: build messages, the collector, the view, the
-browser test, the documentation. Awaiting the user's check on their Android phone. Decisions
+browser test, the documentation. Checked by the user on their Android phone. Decisions
 marked **Decided** were settled with the user, or proposed and not objected to. Written for an
 agent picking this up without the conversation that produced it. Read `CLAUDE.md` first: its
 rules on working style (plan in numbered steps, one step at a time, wait for the go-ahead; never
