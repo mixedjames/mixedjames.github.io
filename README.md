@@ -57,10 +57,11 @@ see it.
   so you can see the page as a reader does. (A page opened as a file, without a server, can't
   run the site's scripts at all, so it shows neither the console nor any scrolling effects.)
 - **The button** sits in the bottom-left corner and counts the problems, such as
-  `2 errors · 1 warning`, or says `No problems`. Tap it to open the list. On a phone, it can
+  `2 errors · 1 warning`, or says `No problems`. It counts
+  the build's warnings as well as the page's own problems. Tap it to open the list. On a phone, it can
   cover the corner of something held at the bottom of the screen.
-- **It opens by itself** when there is an error, at load or later as you scroll. Warnings
-  only change the count. Once you close it, it stays closed until you reload, though the count
+- **It opens by itself** when the page's script hits an error, at load or later as you
+  scroll. Warnings, the build's included, only change the count. Once you close it, it stays closed until you reload, though the count
   still changes.
 - **The list** shows the most serious first: `Didn't run`, then errors, then warnings, then
   Sass `@debug` notes (listed, not counted). Each says whether it came from the build, names
@@ -76,12 +77,40 @@ see it.
   a missing bracket. The console then shows that cause alone, not the errors it leads to (such
   as `Page is not defined`). The browser can't say which imported file failed; its console
   names it.
-- **Build messages** appear only for pages whose `index.json` has `"buildMessages": true`;
-  otherwise the console says they aren't included. The build writes them into the page, so
-  they are in a published page's source for anyone to see, file paths included. Turn the
-  option off before publishing if that matters.
+- **Build messages** are written into every page by the build, so they are in a published
+  page's source for anyone to see, file paths included. To leave them out, put
+  `"buildMessages": false` in the page's `index.json`. The console then says they aren't
+  included, and with nothing else to report its button says `No page problems`.
 - Some problems link up: an SVG the build couldn't inline is a build warning naming its file,
   such as `media/image4.svg`, and a `Part()` on it is an error naming the same file.
+
+## The page menu
+
+Every page, the home page included, has a small round button in the bottom-right corner that
+opens the page menu: a list of the page's sections, with the one the reader is in marked.
+Choosing one jumps straight to it. Nothing needs setting up; the build makes the list from the
+Word document.
+
+- **What is listed:** every Heading 1 and Heading 2, and headings in styles based on them, with
+  each Heading 2 under its Heading 1. Deeper headings and anything on the title page aren't
+  listed. A page with no headings says `No sections`. The home page has one entry, for its
+  list of lessons.
+- **What an entry shows:** the heading's words, with bold, italics, superscripts, subscripts and
+  maths kept. Colours, character styles, links and footnotes are left out, and a picture is
+  replaced by its alt text. A heading with no words at all is listed as `Untitled section`, and
+  the build warns.
+- **Closing it:** choose a section, press Escape, tap outside it, or tap the same spot again.
+- **It covers the bottom-right corner** of anything held at the bottom of the screen, so leave
+  nothing important there.
+- **Links to a section:** choosing a section puts it in the address, such as
+  `kidney.html#acid-base-balance`. The address can be shared, and opens the page at that
+  section. It comes from the heading's words, so rewording a heading breaks old links to it.
+- **Printing:** neither the button nor the menu prints. In a browser too old to support the menu
+  (such as Safari before version 17), the button isn't shown.
+
+Opening the menu closes the [message console](#the-message-console), and the other way round.
+Opening the menu counts as closing the console yourself, so the console won't open by itself again
+until you reload.
 
 ## Adding a page
 
@@ -107,7 +136,7 @@ Create a directory anywhere under `./content` and put an `index.json` in it:
 | `script` | No | A script, inlined at the end of the page as a module, so it runs in strict mode. It runs after the `Page` runtime, which it can use. |
 | `date` | No | The date the page was written, as `YYYY-MM-DD`. Pages are listed newest first. An undated page is listed last, and the build warns about it. |
 | `assets` | No | A list of files the page's stylesheet or script uses, such as background images, copied beside the page. See [Assets](#assets). |
-| `buildMessages` | No | `true` to put the build's warnings for this page into the page, for the [message console](#the-message-console). `false`, or leaving it out, puts nothing in the page. |
+| `buildMessages` | No | `false` to leave the build's warnings for this page out of the page, so the [message console](#the-message-console) can't show them. `true` is the same as leaving the field out: they are included. |
 
 The page is written to the same path within `./output` as its directory has within
 `./content`. For example, `content/renal/acid-base/` becomes `output/renal/acid-base/`.
@@ -156,7 +185,8 @@ Heading 1 onwards in `home.docx` is not shown.
 The home page has a search box, which searches every page's title, subtitle and keywords.
 Typing in it switches the page to a search view; clearing it, or pressing Escape, switches
 back. The query is kept in the address (`?q=acid`), so Back, Forward, reloading and shared
-links all return to the same search. The build writes the search index to `output/search.json`, and the browser searches it
+links all return to the same search. Choosing Lessons in the [page menu](#the-page-menu)
+during a search clears it and shows the list. The build writes the search index to `output/search.json`, and the browser searches it
 with [Fuse.js](https://www.fusejs.io). Without JavaScript, the search box is hidden and the list
 still works.
 
@@ -168,8 +198,10 @@ still works.
   semicolons. Each keyword is one word, so join words with a hyphen, as in `acid-base`.
   Keywords are searched, but not shown.
 - **Title page:** the title, the subtitle and everything before the first Heading 1 form the
-  title page, which fills at least one screen. A chevron hints that there is more below.
-- **Headings:** use Heading 1, Heading 2 and so on.
+  title page, which fills at least one screen. A chevron at the bottom hints that there is more
+  below.
+- **Headings:** use Heading 1, Heading 2 and so on. The first two levels make up the
+  [page menu](#the-page-menu).
 - **Formatting:** bold, italic, underline, strikethrough, subscript and superscript all work.
 - **Colours:** applying a colour directly in Word has no effect, because Pandoc drops it. Create
   a named style instead and colour it in the page's stylesheet.
@@ -1079,11 +1111,12 @@ build before committing.
 | `build/sass/` | The Sass mixins that page stylesheets use (`_page.scss`). Used only by the build |
 | `build/docx.lua` | Helpers for reading parts of the docx that Pandoc doesn't pass on |
 | `build/summary.lua` | Pandoc writer that summarises a page (title, subtitle, keywords) for the home page and search |
-| `build/site/` | Files shared by every page, copied to `output/site/`: `site.css`, `search.js`, `scroll.js` (the `Page` runtime for page scripts), `console.js` and `console-view.js` (the [message console](#the-message-console)), the fonts and `vendor/` |
+| `build/site/` | Files shared by every page, copied to `output/site/`: `site.css`, `search.js`, `scroll.js` (the `Page` runtime for page scripts), `menu.js` (the [page menu](#the-page-menu)), `console.js` and `console-view.js` (the [message console](#the-message-console)), the fonts and `vendor/` |
 | `build/site/vendor/` | Third-party libraries, each in a folder named with its version, with its licence |
 | `build/template.html` | The HTML template for pages |
 | `build/home.html` | The HTML template for the home page |
 | `build/head.html` | The `<head>` shared by both templates |
+| `build/menu.html` | The [page menu](#the-page-menu) and its button, shared by both templates |
 | `output/` | The generated site, committed and published |
 | `package.json`, `package-lock.json` | The pinned npm dependencies (Sass and `@xmldom/xmldom`) |
 | `.npmrc` | npm settings: optional dependencies are left out |

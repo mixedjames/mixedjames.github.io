@@ -310,4 +310,56 @@ function TitlePage.Pandoc(doc)
   return doc
 end
 
-return { Styles, Notes, Blocks, TitlePage }
+-- The tree of the lesson's sections, for the page menu (menu.html), in the "sectiontree"
+-- metadata field: a nested list of links to every Heading 1 and Heading 2, including styles
+-- based on them. Runs after TitlePage, so headings on the title page aren't in it.
+--
+-- Pandoc copies whatever a heading holds into its entry, so everything but the words, and what
+-- carries meaning (bold, italics, superscripts, subscripts and maths), is taken out here. A
+-- second copy of a character style, or of an SVG image, would otherwise reach the page, where
+-- scripts and svg.mjs would find it.
+local SectionTree = {}
+
+local function only_content(el)
+  return el.content
+end
+
+local plain_entry = {
+  Span = only_content,
+  Underline = only_content,
+  Strikeout = only_content,
+  SmallCaps = only_content,
+  -- A picture becomes its alt text.
+  Image = function(el)
+    return el.caption
+  end,
+  Code = function(el)
+    return pandoc.Str(el.text)
+  end,
+  Math = function(el)
+    return pandoc.Math("InlineMath", el.text)
+  end,
+  LineBreak = function()
+    return pandoc.Space()
+  end,
+  -- The entry itself. Pandoc's ID for it, such as toc-the-end, could equal a section's own (a
+  -- heading "Toc the end"), and nothing needs it.
+  Link = function(el)
+    el.identifier = ""
+    if pandoc.utils.stringify(el.content) == "" then
+      io.stderr:write("[WARNING] A heading has no text, so the page menu calls it \"Untitled section\"\n")
+      el.content = pandoc.Inlines("Untitled section")
+    end
+    return el
+  end,
+}
+
+function SectionTree.Pandoc(doc)
+  local tree = pandoc.structure.table_of_contents(doc.blocks, { toc_depth = 2 })
+  if #tree.content > 0 then
+    doc.meta.sectiontree = pandoc.MetaBlocks { tree:walk(plain_entry) }
+  end
+  return doc
+end
+
+return { Styles, Notes, Blocks, TitlePage, SectionTree }

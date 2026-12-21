@@ -5,11 +5,13 @@
   <link rel="stylesheet" href="$siteroot$site/site.css">
 $-- The message console's collector, on every page, before any other script (site/console.js).
   <script type="module" src="$siteroot$site/console.js"></script>
+$-- The page menu, on every page (menu.html).
+  <script type="module" src="$siteroot$site/menu.js"></script>
 $for(header-includes)$
 $header-includes$
 $endfor$
-$-- With "buildMessages": true in index.json, build.mjs fills this with the page's build
-$-- messages, for the console on the page (site/console.js).
+$-- build.mjs fills this with the page's build messages, for the console on the page
+$-- (site/console.js), unless index.json has "buildMessages": false.
 $if(buildmessages)$
   <script type="application/json" data-build-messages></script>
 $endif$

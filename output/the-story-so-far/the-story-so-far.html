@@ -6,6 +6,7 @@
   <title>The Story So Far…</title>
   <link rel="stylesheet" href="../site/site.css">
   <script type="module" src="../site/console.js"></script>
+  <script type="module" src="../site/menu.js"></script>
 <style>
 /* A section that holds focus on its own: at least one screen tall, with its content centred
    both ways. For major section titles, short quotes and the like. */
@@ -120,6 +121,27 @@ main [data-page-state~=highlight] {
 </script>
 </head>
 <body>
+<button class="page-menu-button" type="button" popovertarget="Page-Menu" aria-label="Page menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+</button>
+<!-- Each block of the menu is an element of its own, so others can go above or below. -->
+<div class="page-menu" id="Page-Menu" popover>
+<nav class="page-menu-sections" aria-label="Sections of this page">
+<ul>
+<li><a href="#the-first-section">The First Section</a></li>
+<li><a href="#a-full-screen-section">A full-screen section</a></li>
+<li><a href="#some-more-content-this-time-with-tables">Some more content, this time with tables</a></li>
+<li><a href="#animated-images">Animated images!</a></li>
+<li><a href="#animated-elements-section">Animated elements section</a></li>
+<li><a href="#the-end">The end</a></li>
+</ul>
+</nav>
+<div class="page-menu-foot">
+<button class="page-menu-close" type="button" popovertarget="Page-Menu" popovertargetaction="hide" aria-label="Close the page menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+</button>
+</div>
+</div>
 <main>
 <!-- The title page fills at least one screen. Its content block is centred within it. -->
 <section class="title-page">
@@ -206,7 +228,7 @@ main [data-page-state~=highlight] {
 </section>
 </main>
 <script type="module" src="../site/scroll.js"></script>
-<script type="module" data-lesson-script="the-story-so-far.js" data-first-line="210">
+<script type="module" data-lesson-script="the-story-so-far.js" data-first-line="232">
 // The section after the full-screen one: the table section, which has no style of its own.
 const tableSection = Page.Section("Full Screen Section Marker").SectionAfter();
 const table = tableSection.Element({ type: "table", index: 0 });

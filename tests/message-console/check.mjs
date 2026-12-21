@@ -1,15 +1,15 @@
-// Checks the build side of the message console (specs/message-console.md): with
-// "buildMessages": true in index.json, each page carries exactly its own build messages, as
-// the terminal printed them, in a <script type="application/json" data-build-messages>
-// element; without it, or with false, the page is exactly as without this feature.
+// Checks the build side of the message console (specs/message-console.md): each page carries
+// exactly its own build messages, as the terminal printed them, in a
+// <script type="application/json" data-build-messages> element; with "buildMessages": false in
+// index.json, the page is exactly as without this feature.
 //
 // One scratch copy, with the real lessons removed to keep it quick, and three lessons:
 //   messy    every kind of build message: no date, a Sass @warn in the stylesheet and in a
 //            partial it uses, a @debug, an image without alt text and a refused SVG whose
 //            reason holds "<style>", so the escaping is tested;
 //   clean    nothing to report, so its messages are [];
-//   quiet    the same mistakes as messy, without the option.
-// The home page asks for its messages too.
+//   quiet    the same mistakes as messy, with "buildMessages": false.
+// The home page carries its messages too.
 //
 // Needs Node and Pandoc only. Exits 1 on any failure.
 // Usage: node tests/message-console/check.mjs   (KEEP=1 keeps the temporary copy)
@@ -43,12 +43,12 @@ for (const entry of fs.readdirSync(content, { withFileTypes: true })) {
 }
 const homeIndex = path.join(content, "index.json");
 const home = JSON.parse(fs.readFileSync(homeIndex, "utf8"));
-fs.writeFileSync(homeIndex, `${JSON.stringify({ ...home, buildMessages: true }, null, 2)}\n`);
+fs.writeFileSync(homeIndex, `${JSON.stringify({ ...home, buildMessages: undefined }, null, 2)}\n`);
 
 const messyFiles = { "unlabelled.svg": GOOD_SVG, "refused.svg": REFUSED_SVG };
-addLesson(dir, { name: "messy", markdown: MESSY_MARKDOWN, files: messyFiles, index: { date: undefined, style: "messy.scss", buildMessages: true } });
-addLesson(dir, { name: "clean", markdown: "---\ntitle: Clean\n---\n\n# A section\n\nNothing wrong here.\n", index: { buildMessages: true } });
-addLesson(dir, { name: "quiet", markdown: MESSY_MARKDOWN, files: messyFiles, index: { date: undefined, style: "quiet.scss" } });
+addLesson(dir, { name: "messy", markdown: MESSY_MARKDOWN, files: messyFiles, index: { date: undefined, style: "messy.scss" } });
+addLesson(dir, { name: "clean", markdown: "---\ntitle: Clean\n---\n\n# A section\n\nNothing wrong here.\n", index: {} });
+addLesson(dir, { name: "quiet", markdown: MESSY_MARKDOWN, files: messyFiles, index: { date: undefined, style: "quiet.scss", buildMessages: false } });
 for (const name of ["messy", "quiet"]) {
   fs.writeFileSync(path.join(content, name, `${name}.scss`), MESSY_STYLE);
   fs.writeFileSync(path.join(content, name, "_partial.scss"), PARTIAL);
@@ -131,9 +131,9 @@ for (const [name, file] of [["messy", pageFile("messy")], ["clean", pageFile("cl
 }
 
 // The records are the terminal's lines, word for word: every warning and debug line for a page
-// that asked for its messages is carried by that page.
-const asked = /^(warning|debug): content\/(messy\/|clean\/|index\.json)/;
-const printed = first.log.split("\n").filter((line) => asked.test(line));
+// that carries its messages is carried by that page.
+const carrying = /^(warning|debug): content\/(messy\/|clean\/|index\.json)/;
+const printed = first.log.split("\n").filter((line) => carrying.test(line));
 if (JSON.stringify([...printed].sort()) !== JSON.stringify([...carried].sort())) {
   fail(`the carried records don't match the terminal's lines\n      printed: ${printed.join("\n               ")}\n      carried: ${carried.join("\n               ")}`);
 }
@@ -145,25 +145,26 @@ const block = ELEMENT.exec(messyHtml)?.[1] ?? "";
 if (block.includes("<")) fail("messy: a raw < inside the build messages element");
 if (!block.includes("\\u003c/script>")) fail("messy: the </script> in a message isn't escaped as \\u003c");
 
-// A page without the option has no element.
-if (recordsIn(read(pageFile("quiet"))) !== null) fail("quiet: has a build messages element without the option");
+// A page that opts out has no element.
+if (recordsIn(read(pageFile("quiet"))) !== null) fail(`quiet: has a build messages element despite "buildMessages": false`);
 
 // 2. Repeat builds are byte-identical.
 mustBuild(buildCopy(dir));
 sameBuild(firstOutput, snapshot(), "a repeat build");
 
-// 3. With the option off, or false, a page is exactly as without this feature: the page with
-// the option, less its element, is the page without it. The home page is compared, since its
+// 3. true is the same as leaving the option out. With false, a page is exactly as without this
+// feature: the page with its messages, less their element. The home page is compared, since its
 // list of pages doesn't change.
 const homeWith = read(path.join(dir, "output", "index.html"));
-for (const value of [undefined, false]) {
+for (const [value, wanted, what] of [
+  [true, homeWith, "the page with it left out"],
+  [false, homeWith.replace(LINE, ""), "the page with its messages, less their element"],
+]) {
   fs.writeFileSync(homeIndex, `${JSON.stringify({ ...home, buildMessages: value }, null, 2)}\n`);
   mustBuild(buildCopy(dir));
-  const homeWithout = read(path.join(dir, "output", "index.html"));
-  if (homeWith.replace(LINE, "") !== homeWithout) {
-    fail(`home with buildMessages ${value === undefined ? "left out" : value}: differs from the page with it, less its element`);
-  }
-  if (ELEMENT.test(homeWithout)) fail(`home with buildMessages ${value}: still has the element`);
+  const got = read(path.join(dir, "output", "index.html"));
+  if (got !== wanted) fail(`home with buildMessages ${value}: differs from ${what}`);
+  if (ELEMENT.test(got) !== value) fail(`home with buildMessages ${value}: ${value ? "has no" : "still has the"} element`);
 }
 
 // 4. Anything but true or false stops the build with one line.

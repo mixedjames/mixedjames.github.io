@@ -58,14 +58,26 @@ npx playwright install chromium
     repository's own docx files, looks exactly like its original file as an `<img>`.
   - Add a case to `cases.mjs` for every change to what is translated or refused.
 - **`message-console/`** (`specs/message-console.md`): the message console on the page.
-  - `check.mjs` builds three lessons and checks that each page with `"buildMessages": true`
+  - `check.mjs` builds three lessons and checks that each page
     carries exactly its own build messages, word for word as the terminal printed them (a Sass
-    warning from a partial included), escaped so none can end its element; that a page without
-    it is unchanged; that a bad value stops the build; and that repeat builds are identical.
+    warning from a partial included), escaped so none can end its element; that a page with
+    `"buildMessages": false` has none and is otherwise unchanged; that a bad value stops the build; and that repeat builds are identical.
     About 2 seconds.
-  - `browser.mjs` builds the site with four lessons full of mistakes and checks the console
+  - `browser.mjs` builds the site with five lessons full of mistakes and checks the console
     against the browser's own: every message listed and counted, most serious first, opening by
     itself on errors (at load and while scrolling) and staying closed once closed, one
-    `Didn't run` message for each broken page without its knock-on errors, off on a published
+    `Didn't run` message for each broken page without its knock-on errors, build warnings
+    counted without opening it, a page that leaves build messages out saying so, off on a published
     host and with `?pagedebug=off`, and, on every page at six widths, no sideways scroll, no
     part of the console off screen, and nothing in `<main>` moved. About 13 seconds.
+- **`page-menu/`** (`specs/page-menu.md`): the page menu, and links to a section.
+  - `check.mjs` builds three lessons and checks every page's tree of sections against its
+    headings (custom heading styles, repeated headings and the title page included), that
+    entries hold plain text only, that an SVG in a heading is still inlined once, that no ID
+    appears twice, and that repeat builds are identical. About 2 seconds.
+  - `browser.mjs` builds the site with five lessons of its own and checks, at six widths, that
+    the button can be tapped anywhere on a page and moves nothing; choosing, closing and the
+    keyboard; the marked section at about 2,000 scroll positions; the console and the menu never
+    open together; every section opened by its address, also with slow fonts, without moving a
+    reader who has scrolled, reloaded or come Back; script lookups staying inside `<main>`; and
+    the home page's search and menu used together. About 25 seconds, ten tabs at a time.

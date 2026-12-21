@@ -4,7 +4,7 @@
 //
 // Each message is also kept as a record under the page the build is working on (startPage()),
 // so a page can carry its own messages for the console on the page (build/site/console.js),
-// when its index.json asks for them with "buildMessages": true. The page is given by the build,
+// unless its index.json has "buildMessages": false. The page is given by the build,
 // not worked out from where, because a page's messages can name its index.json, its docx, or a
 // Sass partial it uses.
 //

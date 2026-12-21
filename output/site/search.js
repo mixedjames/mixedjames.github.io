@@ -140,10 +140,15 @@ function queryInAddress() {
   return new URL(location.href).searchParams.get("q") ?? "";
 }
 
+// A search's address has no section in it, such as #lessons, because the search view hides them.
 function addressFor(query) {
   const url = new URL(location.href);
-  if (query) url.searchParams.set("q", query);
-  else url.searchParams.delete("q");
+  if (query) {
+    url.searchParams.set("q", query);
+    url.hash = "";
+  } else {
+    url.searchParams.delete("q");
+  }
   return url;
 }
 
@@ -183,6 +188,20 @@ input.addEventListener("keydown", (event) => {
 form.addEventListener("submit", (event) => {
   event.preventDefault();
   input.blur();
+});
+
+// The page menu's link to the list of lessons, which the search view hides. While searching,
+// the link's own jump would go nowhere, so this clears the search first. The home view, at the
+// list, becomes one new history entry, as any link to a section does, so Back returns to the
+// search. Opening the link in a new tab is left to the browser.
+document.addEventListener("click", (event) => {
+  if (!event.target.closest('a[href="#lessons"]') || !main.classList.contains("searching")) return;
+  if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  history.pushState(null, "", addressFor(""));
+  input.value = "";
+  show();
+  location.replace("#lessons"); // The jump itself, in the entry just added.
 });
 
 // Back and Forward between the home view and searches.

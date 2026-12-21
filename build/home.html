@@ -3,6 +3,8 @@
 $-- The <head> is shared with template.html, in head.html.
 $head()$
 <body>
+$-- The page menu and its button, shared with template.html, in menu.html.
+$menu()$
 <main class="home">
 <!-- The title page is the same as on other pages: the title, subtitle and description from
      home.docx, filling at least one screen. -->
@@ -28,7 +30,7 @@ $endif$
 </section>
 $if(pages)$
 <!-- Every page, newest first. Each entry is one link, so the whole entry can be tapped. -->
-<section class="lessons">
+<section class="lessons" id="lessons">
 <h2>Lessons</h2>
 <ol class="page-list">
 $for(pages)$

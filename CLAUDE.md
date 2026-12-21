@@ -38,8 +38,8 @@ watcher. Repeat builds must give byte-identical output.
 
 | Path | Role |
 |---|---|
-| `build/build.mjs` | Finds each `content/**/index.json`, reads each page's `style` (compiling `.scss` with Sass, loaded only when needed, with `build/sass/` on the load path, while checking, so Sass errors stop the build before anything is written), runs Pandoc per page, inlines the page's SVG images with `build/svg.mjs` (loading `@xmldom/xmldom` only when a page has one), copies each page's `assets` beside it, copies `build/site/` to `output/site/`, passes the `siteroot` variable (such as `../`) to the template. After Pandoc, in one read and write: SVG inlining, then the page's build messages into `head.html`'s empty element when `index.json` has `"buildMessages": true` (`withBuildMessages()`, every `<` as `\u003c`), then the lesson script's tag marked with `data-first-line` (`withLessonScriptLine()`), last because the steps before change the page's lines. Tells `report.mjs` which page it is on (`startPage()`) at the top of each pass |
-| `build/word.lua` | Pandoc filter, in passes: `Styles` (Word styles become classes, plus the exact style name in `data-word-style` for page scripts and the Sass mixins; SVG images get the private mark `data-svg-inline` for `svg.mjs`), `Notes` (counts notes and warns; they stay Pandoc's plain end-of-page notes), `Blocks` (caption numbers, scroll wrappers, `image-alone` on an image alone in its paragraph, for centring), `TitlePage` (moves the intro into the `titlepage` metadata field) |
+| `build/build.mjs` | Finds each `content/**/index.json`, reads each page's `style` (compiling `.scss` with Sass, loaded only when needed, with `build/sass/` on the load path, while checking, so Sass errors stop the build before anything is written), runs Pandoc per page, inlines the page's SVG images with `build/svg.mjs` (loading `@xmldom/xmldom` only when a page has one), copies each page's `assets` beside it, copies `build/site/` to `output/site/`, passes the `siteroot` variable (such as `../`) to the template. After Pandoc, in one read and write: SVG inlining, then the page's build messages into `head.html`'s empty element unless `index.json` has `"buildMessages": false` (`withBuildMessages()`, every `<` as `\u003c`), then the lesson script's tag marked with `data-first-line` (`withLessonScriptLine()`), last because the steps before change the page's lines. Tells `report.mjs` which page it is on (`startPage()`) at the top of each pass |
+| `build/word.lua` | Pandoc filter, in passes: `Styles` (Word styles become classes, plus the exact style name in `data-word-style` for page scripts and the Sass mixins; SVG images get the private mark `data-svg-inline` for `svg.mjs`), `Notes` (counts notes and warns; they stay Pandoc's plain end-of-page notes), `Blocks` (caption numbers, scroll wrappers, `image-alone` on an image alone in its paragraph, for centring), `TitlePage` (moves the intro into the `titlepage` metadata field), `SectionTree` (the page menu's tree, in the `sectiontree` metadata field, with `pandoc.structure.table_of_contents()`; strips entries to plain text and drops their IDs). Keep `SectionTree` after `TitlePage`, so title page headings stay out |
 | `build/report.mjs` | The build's messages, used by `build.mjs` and `svg.mjs`: `warning(where, message)` as `warning: <where>: <message>`, Sass's `debug()`, `error()`, and Pandoc's and the Lua filter's `[WARNING]` lines turned into the same form, naming the page (continuation lines joined, anything unrecognised still reported). Yellow warnings and bold red errors only when standard error is a terminal and `NO_COLOR` is unset or empty; plain text when piped. Ends with a count of warnings (December 2026). Keeps every warning and `debug()` as a record `{ page, kind, where, message }` under the page `build.mjs` names with `startPage()`, by its `index.json` path, not worked out from `where` (a page's messages can name its `index.json`, its docx or a Sass partial); `messagesFor(page)` returns them |
 | `build/svg.mjs` | Inlines a page's SVG images after Pandoc has written it: finds each marked `<img>` in the exact form Pandoc writes, translates simple `<style>` rules into presentation attributes (`translateStyles()`, a small strict parser with a value grammar per property), checks the result against an allow-list (refusing, not cleaning, with one warning line), prefixes its IDs (`svg1-`, `svg2-`… by place on the page) and rewrites every reference, keeps each author ID in `data-svg-part`, adds `class="svg-image"` (plus the `<img>`'s classes), `role="img"` and the alt text as `aria-label`, and deletes media files whose every use was inlined |
 | `build/sass/_page.scss` | Sass mixins for page stylesheets (`@use "page" as *;`): `section()` and `element()` by Word style name, `state()` for `Class()` states, `full-screen`, `centred-vertically`, `centred-horizontally`, `centred`, `text-band`, `image-height()`, `image-panel()`. The only place page stylesheets' knowledge of Pandoc's markup lives. Build-time only |
@@ -47,10 +47,12 @@ watcher. Repeat builds must give byte-identical output.
 | `build/summary.lua` | Pandoc custom writer, run once more per page: title and subtitle as HTML and plain text, plus keywords from the docx Tags property via `pandoc.zip` |
 | `build/template.html` | Page structure, including the title page and scroll cue |
 | `build/home.html` | Home page structure: the same title page, then the list of pages from the `pages` variable |
+| `build/menu.html` | Pandoc partial holding the page menu's button and the menu, included by both templates as `$menu()$`, just before `<main>` so the keyboard reaches the button first. The home page's one entry (`#lessons`) is here too, under `$if(pages)$`, because a partial can't take different contents from each template. No final newline |
 | `build/head.html` | Pandoc partial holding the whole `<head>`, included by both templates as `$head()$`. Loads `site/console.js` on every page, before any other script, and, with the `buildmessages` variable, holds the empty `<script type="application/json" data-build-messages>` that `build.mjs` fills |
 | `content/index.json`, `content/home.docx` | The home page. `home.docx` is a placeholder until the user writes it |
 | `build/site/` | Shared files: `site.css` (including the image panel and the reset that makes inlined SVGs start as standalone ones), `search.js` and self-hosted `fonts/` |
 | `build/site/search.js` | Home page search: fetches `search.json` on first keystroke, toggles `main.searching`, fills results from the `#search-result` template, keeps the query in `?q=` |
+| `build/site/menu.js` | The page menu's script, loaded on every page from `head.html`: closes the menu when a section is chosen, marks the current section (`aria-current="location"`) and its parent (`.page-menu-parent`), scrolls a long tree to it, and sets `data-more` for the fade. Works only while the menu is open. Independent of `scroll.js` and GSAP; nothing on `window` |
 | `build/site/scroll.js` | The `Page` runtime for lesson scripts: `Page.Element(name)` and `Page.Section(name)` find parts of a lesson by exact Word style name and return collections (never null) with chainable actions. Unstyled parts are reached from styled ones: `SectionAfter()`, `SectionBefore()`, `Page.FirstSection()`, `Page.LastSection()`, and `Element({ type, index })` for tables, images, lists, paragraphs and table rows (`TYPES`). `Page.Trigger({ start, end })` makes a trigger whose ends are anchored on single elements. `Pin()` holds an element, either for a trigger or until it lands in a drop zone. `Animate()` moves properties from fixed lists (`PROPERTIES` for backgrounds and `ELEMENT_PROPERTIES` for other elements of the lesson, `DRAWING_PROPERTIES` for parts) through a range, or plays them over time (`playOverTime()`); each call adds layers to the member's motion: one `Motion` class holds the layer rules, with `PartMotion` writing parts' `transform` attributes and `ElementMotion` writing inline styles. The runtime's moves are lifted while ScrollTrigger measures (`liftMoves()`, `restoreMoves()`). `Class()` gives members a named state in `data-page-state` while a range is active. `Part(name)` finds parts of inlined SVG images by author ID (`data-svg-part`). An ES module, loaded only on pages with a `script` (`pagescript` template variable), just before the page script, which is also a module. Everything but `Page` and collection methods is private, GSAP included. `console_.warn` and `console_.error` also hand each message (and an element or `Error` given with it) to the message console, through the reporter it claims from `console.js`; `Log()` doesn't |
 | `build/site/console.js` | The message console's collector, loaded on every page from `head.html` before `scroll.js` and the lesson script (modules run in page order). Decides on or off (`localhost`, `127.0.0.1`, `[::1]`, `file:`, `?pagedebug`, `?scrolldebug`; `?pagedebug=off` wins); off, it does nothing at all. On, it reads the inlined build messages, collects the runtime's through `claimReporter()` (given once, to `scroll.js`, so a lesson script importing it gets `null`), uncaught errors (with lines in the lesson's own file, from `data-lesson-script` and `data-first-line`), unhandled rejections, and `broken` messages (a `<script>` that failed to load, caught on the window while capturing; an uncaught `SyntaxError`), dropping uncaught errors after a broken one. Counts repeats. Imports `console-view.js` only when on. Nothing on `window` |
 | `build/site/console-view.js` | The message console's view, imported by `console.js` only when on: an `<aside class="message-console">` at the end of `<body>`, outside `<main>`, with a button (counts, or `Script didn't run`) and a panel listing messages most severe first. Opens by itself on an error or broken message until the author closes it. Text set as text, never HTML. Redraws once per microtask batch. Styled in `site.css` (Message console) |
@@ -63,7 +65,8 @@ watcher. Repeat builds must give byte-identical output.
 | `content/the-story-so-far/` | An experiment: a plain lesson the user extends one feature at a time, to find where the features fall short. Its source is `content.docx`. A full-screen section (`Full Screen Section Marker`, styled in `the-story-so-far.scss`, with a debug outline for now). Its background is `parallax-markers.svg`, a test picture whose start, 50% and end markers show by eye whether the parallax (`auto 120%`, `backgroundY` from `100%` to `0%`) starts and ends on the section's edges, with the text on a full-screen-width `text-band`, then a plain Heading 1 section whose Table Grid table its script pins at the bottom of the screen and drops after the section, found with `SectionAfter()` and `Element({ type: "table", index: 0 })`. Its rows 1 and 2 are highlighted in turn with `Class("highlight", …)`, from when the top of the section's paragraph 1, then 2, reaches the middle of the screen, until the next one does or the section's bottom does (`state("highlight")` in the `.scss`). Then an `Animated Images Section Marker` section ("Animated images!"): an SVG drawing (`followMe1`, `arrow1` with an arrowhead marker, `animateMe1`; the author's Inkscape original is `drawing.svg`, not an asset), inlined by the build, with no panel (`image-panel(none)` on its section, since its lines are white), which the script pins at the bottom of the screen and drops after the section's last paragraph. When it is first held (the pin's start), `arrow1` draws `followMe1`: over 2s, linear, `followMe1` is drawn while `arrow1` follows its end (`startOnPath`, `orient`), both from one shared set of options so they keep in step (measured: 0.00px apart every frame). When paragraph 2's top reaches the middle of the screen, `animateMe1` makes a full turn over 1.5s. Then an `Animated elements section marker` section: an Office apple icon, pinned at the bottom of the screen and dropped after the section's last paragraph. As it is first held, it fades in (its whole block, with the pin's paper) and its picture slides in from `-150%`, over 0.8s; from paragraph 1's top reaching the middle of the screen to paragraph 2's, it turns 20° and grows 1.3×; when paragraph 2's top reaches the middle, it settles back over 0.8s, so it lands at rest. The user coloured the apple in Word with a theme colour, so its SVG has a `<style>`, which the build translates; it is inlined, with the panel, and its sequence is exactly as when it was an `<img>` (every state compared in 5px steps at all six widths). The user later added "Some more icons:" and a row of three Office icons (a bandage; an angel face and a badge, theme-coloured and translated too) after the section's paragraph 0, so the apple's paragraphs 1 and 2 are now that line and the icons row (a paragraph holding several images counts as a paragraph), and its turn runs over about 30px of scrolling; the script's comments still name "Mauris" and "Duis". Then a final section in `End of Content Section Marker` ("The end"), full-screen and centred, so the pins have somewhere to land |
 | `tests/` | Persistent automated tests (December 2026), never built or published. `run.mjs` (`npm test`) runs each folder's `check.mjs` (Node and Pandoc only), then each `pixels.mjs` (headless Chromium, skipped unless `TEST_TOOLS` names a folder outside the repo holding Playwright, pixelmatch and pngjs). `lib/scratch-build.mjs` runs the real build on a test lesson written as Markdown, in a temporary copy of the repo, so tests never touch `content/` or `output/` (`KEEP=1` keeps the copy); `scratchCopy()`, `addLesson()` (with `index` fields to add or replace) and `buildCopy()` let a test add several lessons and build more than once. `browser.mjs` files are browser tests that compare no pixels, run after `pixels.mjs` with the same `TEST_TOOLS`. One folder per spec; `README.md` explains setup |
 | `tests/svg-style-rules/` | `cases.mjs`: 56 SVGs with their expected result (inlined, or the exact warning); `check.mjs` builds and checks them; `pixels.mjs` compares every translated case and every real SVG with a `<style>` in the repo's docx files against its original as an `<img>`, with deleting the `<style>` as a control |
-| `tests/message-console/` | `check.mjs`: build messages in pages (records, escaping, pages without the option unchanged, a bad value, repeat builds), about 2 seconds. `browser.mjs`: the console against the browser's console, opening and closing, the three broken cases, on and off by host and option, and layout on every page at six widths, about 13 seconds |
+| `tests/message-console/` | `check.mjs`: build messages in pages (records, escaping, a page that opts out unchanged, a bad value, repeat builds), about 2 seconds. `browser.mjs`: the console against the browser's console, opening and closing, the three broken cases, on and off by host and option, and layout on every page at six widths, about 13 seconds |
+| `tests/page-menu/` | `check.mjs`: the tree of sections, plain entries, unique IDs, repeat builds, about 2 seconds. `browser.mjs`: the button, menu, marks, console, section links, lookups inside `<main>` and the home page, about 25 seconds |
 | `tests/svg-inlining-invisible/` | `pixels.mjs`: the standing comparison of every inlined SVG on every page against its original as an `<img>` (see Testing) |
 | `output/` | Generated and committed. Never edit by hand |
 
@@ -91,7 +94,9 @@ These are agreed with the user:
 - **Title page:** the title, the subtitle and everything before the first Heading 1.
   - It fills at least one screen (`min-height: 100svh`, with `100vh` as the fallback).
   - Its content block is centred vertically, and the title and subtitle text is centred.
-  - A static chevron sits in the bottom-right corner, only when content follows.
+  - A static chevron sits at the bottom centre, only when content follows. It moved from the
+    bottom-right corner to make room for the page menu's button (December 2026). The user doesn't
+    think it is an effective hint; improving it is a separate job.
   - Only the title page is a separate screen for now. A marker Heading 1 style for later page
     breaks is under consideration.
 - **Width:** `<main>` and the top-level sections in it (one per Heading 1) are full width, so a
@@ -516,13 +521,16 @@ These are agreed with the user:
     download only `console.js`, which does nothing, and the page is unchanged. Chrome runs no
     module scripts on `file:` pages, so `file:` is on the list harmlessly.
   - **The look (the user's choice):** a pill in the bottom-left corner (`left: var(--gutter)`,
-    `bottom: 1.25rem`), mirroring the scroll cue; chosen over top-right and a left-edge tab,
+    `bottom: 1.25rem`), mirroring the page menu's button; at 360px, its longest usual text
+    covers half the scroll cue (accepted, since only authors see it). Chosen over top-right and a left-edge tab,
     knowing it covers the bottom-left corner of a pin held at the bottom on a phone. A panel up
     to 60% of the screen from the bottom on phones, a card in the bottom-left corner from 40rem,
     its header repeating the counts. Open Sans at 0.6rem, never hyphenated. Colours are
-    `--console-…` tokens.
-  - **Behaviour:** opens by itself on an error or a broken page, at load or while scrolling;
-    warnings only change the counts. Once closed by the author, it stays closed for that load.
+    the `--panel-…` tokens, shared with the page menu, and `--console-…` for its messages.
+  - **Behaviour:** opens by itself on a runtime error or a broken page, at load or while
+    scrolling, because those should be fixed before publishing and the browser is where they are
+    debugged. Warnings and build messages only change the counts: they help explain runtime
+    errors, but don't open the console without one (the user's reasoning, to revisit after use). Once closed by the author, it stays closed for that load.
     Most severe first: broken, errors, warnings, Sass debug notes (listed, not counted); within
     a kind, build messages first, then the runtime's in arrival order. Identical messages
     (source, kind, where, text) are one item with ×count. `Log()` is left out. Everything still
@@ -534,10 +542,13 @@ These are agreed with the user:
     the file, so the message says "`<file>`, or a file it imports" and points to the browser's
     console. Accepted gaps: a `JSON.parse()` failure at run time also counts as broken; a missing
     `console.js` reports nothing.
-  - **Build messages are opt-in per page** (`"buildMessages": true` in `index.json`, the user's
-    choice), inlined in the page as indented JSON (not a separate file, the user's choice; it
-    also works where `fetch()` can't). With the option on, a clean page gets `[]`, so the
-    console can say "not included" for pages without it. They are public in a published page's
+  - **Build messages are in every page by default** (the user's choice, December 2026), so they
+    are there when a runtime error needs explaining and the button counts both kinds;
+    `"buildMessages": false` in `index.json` leaves them out. At first they were opt-in, which
+    left the button reading "No problems" on pages with build warnings. They are inlined in the page as indented JSON (not a separate file, the user's choice; it
+    also works where `fetch()` can't). A clean page gets `[]`, so the
+    console can say "not included" for a page that opts out, whose button says "No page
+    problems" rather than "No problems". They are public in a published page's
     source; documented for authors. `where` and `message` are word for word as the terminal
     printed them.
   - **Lines in the lesson's own file:** the lesson script is inline, so the build marks its tag
@@ -548,6 +559,36 @@ These are agreed with the user:
     (`media/image4.svg`), as the build's warning does.
   - **Out of scope:** pointing at the element a message is about (kept with each message, so
     it is cheap later); build errors that stop the build; readers; `Log()`.
+- **Page menu (agreed and built December 2026, spec in `specs/page-menu.md`):** a button on every
+  page, bottom right, opening a menu whose first block is a tree of the page's sections. Search
+  and related pages will join it as separate blocks.
+  - **The look (the user's choice):** a 44px circle at 0.85 opacity (over a smaller circle and
+    bare bars); the menu rises from the bottom on phones and is a corner card from 40rem;
+    entries muted, the current one bright with a bar, its Heading 1 parent only bright (bold and
+    a band were also liked); a fade at the bottom while there is more below. The button covers
+    the corner of a pin held at the bottom, knowingly.
+  - **The tree:** Heading 1 and 2, always unfolded, title page left out (the user's choice, so
+    no "back to start" entry). Made in `word.lua`, not by `--toc`, so entries are cleaned before
+    `data-word-style` or `data-svg-inline` can reach the page. Entries have no IDs. A heading
+    with no text is "Untitled section", with a build warning.
+  - **`popover`** does the opening, Escape, tapping outside and focus. The open menu covers the
+    button, so its own close button sits in exactly the same place. Without support (Safari
+    before 17), neither shows. Without JavaScript, the menu opens and its links work.
+  - **`id="Page-Menu"`** can't clash: heading IDs have no capitals, Word bookmarks no hyphens.
+  - **Current section:** the last whose section top (not its heading's) has reached the middle
+    of the screen; the last section at the bottom of the page; none on the title page; the
+    entry just chosen until the reader scrolls.
+  - **With the console:** opening either closes the other, all in `console-view.js`, so the menu
+    knows nothing of it. Opening the menu counts as the author closing the console, for that load.
+  - **Home page:** "Lessons" during a search clears it and adds one history entry, so Back
+    returns to the search (`search.js`). A search's address never holds `#lessons`.
+  - **Lookups search only `<main>`,** so a lesson's script can't find anything the site adds.
+  - **Links to a section** (`landOnSection()` in `scroll.js`): on a fresh visit, the page goes
+    to the section again after each measurement until it has loaded, unless the reader scrolls,
+    taps or presses a key. Reloads and Back are left alone. Still needed after the closer fix
+    (see Drop zones) when fonts are slow: without it, up to 28px out in Chromium and 797px in
+    Firefox. Pages without a script are the browser's own, up to 2px out. If a reader scrolls
+    before the scripts arrive, Chromium jumps to the section anyway; left alone.
 - **Page stylesheets (agreed and built December 2026):** a page's `style` may be plain
   CSS or Sass, so stylesheets can name parts of a lesson by Word style name, as scripts do,
   without depending on Pandoc's markup.
@@ -682,6 +723,8 @@ Open issues:
 - **Home page list:** `build.mjs` passes it with `--variable-json=pages:…`, not
   `--metadata-file`, which would run every title through the Markdown reader. Template
   variables are inserted unescaped, so the build escapes `href` itself.
+- **Sticky elements can't hide behind a later one:** a `position: sticky; bottom` element stays
+  above its line even at the end of the scroll, so the page menu's fade is switched by script.
 - **Template whitespace:** `$endfor$` swallows its newline only when alone on a line, and a
   partial's final newline is kept. That is why `head.html` holds `<head>` and `</head>` and has
   no final newline. Comment templates with `$--`, which leaves nothing in the output.
@@ -735,7 +778,10 @@ Open issues:
     pin's `offsetHeight` plus the space its margins add, so what follows sits where it would
     without the pin (a pinned table's wrapper has 1.5rem margins, which left a visible gap).
     It measures that space on each `revert` by hiding the pin and itself for a moment and
-    watching the next box that takes up space. `flow-root` keeps the negative margin from
+    watching the next box that takes up space. It measures from the top of the page
+    (`topInPage()`), not the screen: on a page opened or reloaded partway down, the browser's
+    scroll anchoring moves the page as the pin is hidden, so on the screen nothing seemed to
+    move, and a gap as tall as the pin was left (a bug fixed December 2026). `flow-root` keeps the negative margin from
     merging with the next margin.
     An earlier version that opened and closed the place as the pin moved made text jump and
     the browser's scroll anchoring move the page, so it was dropped.
@@ -879,13 +925,14 @@ Open issues:
    using a separate `output/search.json`. Typing, not focus, switches to the search view.
 2. **Incremental builds:**
    - Rebuild a page only when the hash of its inputs changes: the docx, CSS or Sass, JS,
-     `index.json`, the template, the filter and the Pandoc version. For a `.scss` page, also
+     `index.json`, the template and its partials (`head.html`, `menu.html`), the filter and the
+     Pandoc version. For a `.scss` page, also
      the Sass version, `build/sass/` and any partials it uses (Sass's `loadedUrls` lists
      them). For a page with SVG images, also the `@xmldom/xmldom` version and `build/svg.mjs`. `build/site/` is copied, not
      hashed per page.
    - A skipped page must still report its build warnings: cache its `report.mjs` records,
-     print them again, and with `buildMessages` (part of `index.json`, so of the hash) write
-     them into the page again.
+     print them again, and write them into the page again unless
+     `buildMessages` (part of `index.json`, so of the hash) is `false`.
    - Delete output from pages that have been removed or renamed, and assets removed from
      `assets`.
    - Keep the cache in `.build-cache/`.
@@ -987,6 +1034,11 @@ Open issues:
      `tests/message-console/` (both proved to fail: two build sabotages, ten browser ones), the
      pixel tests unchanged, byte-identical rebuilds. Awaiting the user's check on their Android
      phone. Later: pointing at the element a message is about.
+   - Done (December 2026, spec in `specs/page-menu.md`): the page menu, landing on section links,
+     and the closer fix. Tested by `tests/page-menu/`, each check proved to fail; section links
+     also sampled, and the home page's cases run, in Firefox and WebKit; no element of any
+     lesson moved, except the chevron. Awaiting the user's check on their Android phone. Next
+     for the menu: a search box and related pages; perhaps folding.
    - Then: experiment with the lesson's drawing now the framework is in place.
    - Later: several background layers and a 3D crawl.
    - Open: middle pins (`"ecenter vcenter"`) work poorly with drop zones, since they hide the

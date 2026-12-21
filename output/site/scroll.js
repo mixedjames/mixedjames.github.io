@@ -189,10 +189,11 @@ function isLessonSection(node) {
   return node.localName === "section" && [...node.classList].some((name) => /^level\d+$/.test(name));
 }
 
-// Every element on the page in a Word style, in document order. Sections are listed
-// separately from the elements inside them.
+// Every element of the lesson in a Word style, in document order. Sections are listed
+// separately from the elements inside them. Only <main> is searched, so nothing the site adds
+// around a lesson, such as the page menu, can be found by its script.
 function styledNodes(sections) {
-  return [...document.querySelectorAll(`[${STYLE}]`)].filter(
+  return [...document.querySelectorAll(`main [${STYLE}]`)].filter(
     (node) => (node.localName === "section") === sections
   );
 }
@@ -826,6 +827,10 @@ class Closer {
   // the pin and this block out of the page for a moment, and closes up that much. The pin must
   // be in its place, not held. GSAP's wrapper is the pin's offsetHeight tall, rounded to a
   // whole pixel, so that is the height to close up, plus the space the margins add.
+  //
+  // Both places are measured from the top of the page, not of the screen. On a page opened or
+  // reloaded partway down, the browser scrolls to keep the text still on the screen as the pin
+  // goes, so on the screen nothing would seem to move, and the pin's place would stay open.
   #size() {
     const next = followingBox(this.#node);
     if (!next) {
@@ -834,16 +839,21 @@ class Closer {
     }
     this.#node.style.marginTop = "0px";
     const height = this.#pin.getBoundingClientRect().height;
-    const withPin = next.getBoundingClientRect().top;
+    const withPin = topInPage(next);
     const pinDisplay = this.#pin.style.display;
     this.#pin.style.display = "none";
     this.#node.style.display = "none";
-    const withoutPin = next.getBoundingClientRect().top;
+    const withoutPin = topInPage(next);
     this.#pin.style.display = pinDisplay;
     this.#node.style.display = "";
     const margins = withPin - withoutPin - height;
     this.#node.style.marginTop = `-${this.#pin.offsetHeight + margins}px`;
   }
+}
+
+// How far the node's top is below the top of the page, wherever the page is scrolled.
+function topInPage(node) {
+  return node.getBoundingClientRect().top + scrollY;
 }
 
 // The first element after node in the page, not inside it, that takes up space, or null if
@@ -2039,7 +2049,7 @@ const HYSTERESIS = "10%";
 //
 // Nobody could see it play, so it finishes at once, when the page first loads past the line,
 // when the line is crossed while the reader is more than a screen past it, as after a jump or
-// a link, or when shown, the element whose look it changes, is wholly off screen as the line is
+// a link, when landOnSection() puts the reader past it, or when shown, the element whose look it changes, is wholly off screen as the line is
 // crossed. Where shown is is judged without the runtime's moves, so an element sliding in from
 // off screen, as it is by design, still plays. start is the parsed start end, anchored.
 function playOverTime(label, start, timing, shown, apply, warn) {
@@ -2073,7 +2083,7 @@ function playOverTime(label, start, timing, shown, apply, warn) {
         const past = forward ? scroll - trigger.end : trigger.start - scroll;
         const box = restingBox(shown);
         const offScreen = box.bottom <= 0 || box.top >= innerHeight;
-        if (!loaded || past > innerHeight || offScreen) {
+        if (!loaded || landing || past > innerHeight || offScreen) {
           finish(forward ? 1 : 0);
         } else if (forward) {
           tween.play();
@@ -2691,6 +2701,72 @@ function makeTrigger(options) {
   const label = `Trigger #${++triggerCount}`;
   return new Trigger(label, parseEnds(label, options, true));
 }
+
+// Links to a section
+//
+// Opening a page at a section, as in lesson.html#the-end, the browser jumps to it before or
+// while pins close up their places, which leaves the reader short of it. So the page goes to the
+// section again after each measurement, until the page has loaded and nothing more will move.
+// Links within a loaded page need none of this.
+
+// The section, or any element of the lesson, that the address names, or null.
+function addressed() {
+  let id = location.hash.slice(1);
+  try {
+    id = decodeURIComponent(id);
+  } catch {
+    // Not valid encoding, so it is taken as it is, as the browser does.
+  }
+  const node = id === "" ? null : document.getElementById(id);
+  return node && inLesson(node) ? node : null;
+}
+
+// True on a fresh visit whose reader hasn't scrolled yet: the page is at its top, before the
+// browser's jump, or where that jump put it. That is at the section, or at the bottom of the
+// page for a section too near the end to reach the top of the screen. On a reload, or coming
+// Back or Forward, the browser returns the reader to where they were, which is left alone.
+function freshVisit(node) {
+  if (performance.getEntriesByType("navigation")[0]?.type !== "navigate") return false;
+  if (scrollY < 1) return true;
+  const top = node.getBoundingClientRect().top;
+  const atBottom = scrollY >= document.documentElement.scrollHeight - innerHeight - 1;
+  return Math.abs(top) < 2 || (atBottom && top > 0);
+}
+
+// True while landOnSection() moves the page, so time-driven animations it passes finish at
+// once, as they do on a page loaded below their start.
+let landing = false;
+
+function landOnSection() {
+  const node = addressed();
+  if (!node || !freshVisit(node)) return;
+
+  // Anything the reader does that could scroll the page leaves it to them from then on.
+  const done = new AbortController();
+  for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+    addEventListener(type, () => done.abort(), { capture: true, passive: true, signal: done.signal });
+  }
+
+  const land = () => {
+    if (done.signal.aborted) return;
+    landing = true;
+    node.scrollIntoView({ block: "start", behavior: "instant" });
+    ScrollTrigger.update();
+    landing = false;
+  };
+  ScrollTrigger.addEventListener("refresh", land);
+  // After everything else that waits for the page to load, ScrollTrigger's last measurement
+  // included.
+  addEventListener("load", () => {
+    setTimeout(() => {
+      land();
+      done.abort();
+      ScrollTrigger.removeEventListener("refresh", land);
+    });
+  });
+}
+
+landOnSection();
 
 window.Page = Object.freeze({
   Element: (name) => (isOptions(name) ? pageTyped(name) : lookup("Element", name, false)),

@@ -6,6 +6,7 @@
   <title>This is the page title</title>
   <link rel="stylesheet" href="../site/site.css">
   <script type="module" src="../site/console.js"></script>
+  <script type="module" src="../site/menu.js"></script>
 <style>
 .my-fancy-para-style {
   padding-left: 0.75rem;
@@ -16,8 +17,53 @@
   color: #b5482f;
 }
 </style>
+  <script type="application/json" data-build-messages>
+[
+  {
+    "page": "content/test/index.json",
+    "kind": "warning",
+    "where": "content/test/index.json",
+    "message": "no \"date\", so it is listed last"
+  },
+  {
+    "page": "content/test/index.json",
+    "kind": "warning",
+    "where": "content/test/test.docx",
+    "message": "image has no alt text: media/image1.png"
+  },
+  {
+    "page": "content/test/index.json",
+    "kind": "warning",
+    "where": "content/test/test.docx",
+    "message": "image has no alt text: media/image3.svg"
+  },
+  {
+    "page": "content/test/index.json",
+    "kind": "warning",
+    "where": "content/test/test.docx",
+    "message": "2 footnote(s) or endnote(s): not supported yet, so listed plainly at the end"
+  }
+]
+</script>
 </head>
 <body>
+<button class="page-menu-button" type="button" popovertarget="Page-Menu" aria-label="Page menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+</button>
+<!-- Each block of the menu is an element of its own, so others can go above or below. -->
+<div class="page-menu" id="Page-Menu" popover>
+<nav class="page-menu-sections" aria-label="Sections of this page">
+<ul>
+<li><a href="#tables">Tables</a></li>
+<li><a href="#images">Images</a></li>
+</ul>
+</nav>
+<div class="page-menu-foot">
+<button class="page-menu-close" type="button" popovertarget="Page-Menu" popovertargetaction="hide" aria-label="Close the page menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+</button>
+</div>
+</div>
 <main>
 <!-- The title page fills at least one screen. Its content block is centred within it. -->
 <section class="title-page">
@@ -95,7 +141,7 @@
 </section>
 </main>
 <script type="module" src="../site/scroll.js"></script>
-<script type="module" data-lesson-script="test.js" data-first-line="99">
+<script type="module" data-lesson-script="test.js" data-first-line="145">
 // Prints a few simple results from the Page runtime to the browser's console.
 
 console.log("Page:", Page);

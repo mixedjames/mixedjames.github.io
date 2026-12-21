@@ -45,8 +45,9 @@ const fields = {
   home: { required: ["type", "source", "output"], optional: ["style", "script", "assets", "buildMessages"] },
 };
 
-// Fields that are true or false rather than a string. "buildMessages": true puts the page's
-// build messages in the page, for the console on the page (build/site/console.js).
+// Fields that are true or false rather than a string. The build puts each page's build messages
+// in the page, for the console on the page (build/site/console.js), unless its index.json has
+// "buildMessages": false.
 const flagFields = ["buildMessages"];
 
 // Fields that name a file in the same directory as the index.json.
@@ -278,7 +279,8 @@ async function buildPage(dir, config, css, extraArgs = []) {
     }
 
     // An empty element for the page's build messages, filled in below once they are all known.
-    if (config.buildMessages) args.push("--variable=buildmessages");
+    const carriesMessages = config.buildMessages !== false;
+    if (carriesMessages) args.push("--variable=buildmessages");
 
     // Pandoc runs from the page's output directory so that media links are relative. Its
     // warnings, and the Lua filter's, are reported as the build's own, naming the page.
@@ -304,7 +306,7 @@ async function buildPage(dir, config, css, extraArgs = []) {
     }
 
     // After inlining SVGs, the last step that can report a message.
-    if (config.buildMessages) html = withBuildMessages(html, report.messagesFor(configName(dir)));
+    if (carriesMessages) html = withBuildMessages(html, report.messagesFor(configName(dir)));
 
     // Last, because the steps before it change the page's lines.
     if (config.script) html = withLessonScriptLine(html);

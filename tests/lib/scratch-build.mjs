@@ -16,7 +16,8 @@
 // For tests needing several lessons or several builds of one copy: scratchCopy() makes the
 // copy, addLesson(dir, { name, markdown, files, index }) adds a lesson as scratchBuild() does
 // (index holds fields to add to or replace in its index.json; a field set to undefined is left
-// out), and buildCopy(dir) builds it, returning dir, log, status and cleanup as above.
+// out; headingStyles, such as { "Kidney Scene": 1 }, makes Word styles based on Heading 1 or 2,
+// for use as ::: {custom-style="Kidney Scene"}), and buildCopy(dir) builds it, returning dir, log, status and cleanup as above.
 //
 // scratchBuild() adds:
 //   page     the built lesson's HTML;
@@ -78,7 +79,34 @@ export function buildCopy(dir) {
   return build(dir);
 }
 
-export function addLesson(dir, { name, markdown, files = {}, index = {} }) {
+// Pandoc's options for a reference document holding the heading styles, or none without any.
+// Pandoc's own Lua reads and writes the zip, so tests need no other tool.
+function referenceArgs(folder, headingStyles) {
+  const names = Object.entries(headingStyles);
+  if (!names.length) return [];
+  const xml = names.map(([name, level]) =>
+    `<w:style w:type="paragraph" w:customStyle="1" w:styleId="${name.replaceAll(" ", "")}"><w:name w:val="${name}"/><w:basedOn w:val="Heading${level}"/></w:style>`).join("");
+  fs.writeFileSync(path.join(folder, "styles.xml.part"), xml);
+  fs.writeFileSync(path.join(folder, "reference.lua"), `
+local function read(name) local f = assert(io.open(name, "rb")); local s = f:read("a"); f:close(); return s end
+local archive = pandoc.zip.Archive(pandoc.pipe("pandoc", { "--print-default-data-file", "reference.docx" }, ""))
+local entries = pandoc.List {}
+for _, entry in ipairs(archive.entries) do
+  local text = entry:contents()
+  if entry.path == "word/styles.xml" then
+    local at = text:find("</w:styles>", 1, true)
+    text = text:sub(1, at - 1) .. read("styles.xml.part") .. text:sub(at)
+  end
+  entries:insert(pandoc.zip.Entry(entry.path, text))
+end
+local f = assert(io.open("reference.docx", "wb")); f:write(pandoc.zip.Archive(entries):bytestring()); f:close()
+`);
+  const made = spawnSync("pandoc", ["lua", "reference.lua"], { cwd: folder, encoding: "utf8" });
+  if (made.status !== 0) throw new Error(`pandoc lua failed: ${made.stderr || made.error}`);
+  return ["--reference-doc=reference.docx"];
+}
+
+export function addLesson(dir, { name, markdown, files = {}, index = {}, headingStyles = {} }) {
   const lesson = path.join(dir, "content", name);
   const sources = path.join(dir, "test-sources", name);
   fs.mkdirSync(lesson, { recursive: true });
@@ -91,7 +119,7 @@ export function addLesson(dir, { name, markdown, files = {}, index = {} }) {
   // --quiet: Pandoc warns that it can't make PNG fallbacks for SVGs without rsvg-convert,
   // which doesn't matter here (the build uses the SVG). Implicit figures are off, so each
   // image stays in its own paragraph.
-  const pandoc = spawnSync("pandoc", ["--quiet", "-f", "markdown-implicit_figures", `${name}.md`, "-o", path.join(lesson, `${name}.docx`)],
+  const pandoc = spawnSync("pandoc", ["--quiet", "-f", "markdown-implicit_figures", `${name}.md`, "-o", path.join(lesson, `${name}.docx`), ...referenceArgs(sources, headingStyles)],
     { cwd: sources, encoding: "utf8" });
   if (pandoc.status !== 0) throw new Error(`pandoc failed: ${pandoc.stderr || pandoc.error}`);
   fs.writeFileSync(path.join(lesson, "index.json"), JSON.stringify({

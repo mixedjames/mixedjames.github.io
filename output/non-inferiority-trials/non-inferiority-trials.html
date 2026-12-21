@@ -6,6 +6,7 @@
   <title>What the Dickens is a non-inferiority trial</title>
   <link rel="stylesheet" href="../site/site.css">
   <script type="module" src="../site/console.js"></script>
+  <script type="module" src="../site/menu.js"></script>
 <style>
 .my-fancy-para-style {
   padding-left: 0.75rem;
@@ -16,8 +17,34 @@
   color: #b5482f;
 }
 </style>
+  <script type="application/json" data-build-messages>
+[
+  {
+    "page": "content/non-inferiority-trials/index.json",
+    "kind": "warning",
+    "where": "content/non-inferiority-trials/index.json",
+    "message": "no \"date\", so it is listed last"
+  }
+]
+</script>
 </head>
 <body>
+<button class="page-menu-button" type="button" popovertarget="Page-Menu" aria-label="Page menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+</button>
+<!-- Each block of the menu is an element of its own, so others can go above or below. -->
+<div class="page-menu" id="Page-Menu" popover>
+<nav class="page-menu-sections" aria-label="Sections of this page">
+<ul>
+<li><a href="#the-first-section.">The first section.</a></li>
+</ul>
+</nav>
+<div class="page-menu-foot">
+<button class="page-menu-close" type="button" popovertarget="Page-Menu" popovertargetaction="hide" aria-label="Close the page menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+</button>
+</div>
+</div>
 <main>
 <!-- The title page fills at least one screen. Its content block is centred within it. -->
 <section class="title-page">
@@ -34,7 +61,7 @@
 </section>
 </main>
 <script type="module" src="../site/scroll.js"></script>
-<script type="module" data-lesson-script="test.js" data-first-line="38">
+<script type="module" data-lesson-script="test.js" data-first-line="65">
 console.log("Hello, World!");
 </script>
 </body>

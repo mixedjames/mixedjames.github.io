@@ -1,0 +1,35 @@
+$-- The page menu: a button fixed to the screen and the menu it opens, on every page. Included
+$-- by template.html and home.html as $$menu()$$. It sits outside <main>, so nothing a lesson's
+$-- script or stylesheet looks for is ever found in it, and before it, so that the keyboard
+$-- reaches it first.
+$--
+$-- popover and popovertarget are the browser's own: they open and close the menu, close it on
+$-- Escape or a tap outside, and look after focus, with no script.
+$--
+$-- The ID can't equal any other on the page. Pandoc's heading IDs have no capitals, Word's
+$-- bookmarks have no hyphens, and an inlined SVG's IDs start with svg and a number.
+<button class="page-menu-button" type="button" popovertarget="Page-Menu" aria-label="Page menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+</button>
+<!-- Each block of the menu is an element of its own, so others can go above or below. -->
+<div class="page-menu" id="Page-Menu" popover>
+<nav class="page-menu-sections" aria-label="Sections of this page">
+$-- pages is set only for the home page, whose one section is its list of lessons. Other
+$-- pages have the tree word.lua made from their headings.
+$if(pages)$
+<ul>
+<li><a href="#lessons">Lessons</a></li>
+</ul>
+$elseif(sectiontree)$
+$sectiontree$
+$else$
+<p class="page-menu-empty">No sections</p>
+$endif$
+</nav>
+$-- The open menu covers the button, so this one takes its place on the screen.
+<div class="page-menu-foot">
+<button class="page-menu-close" type="button" popovertarget="Page-Menu" popovertargetaction="hide" aria-label="Close the page menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+</button>
+</div>
+</div>

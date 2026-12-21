@@ -129,6 +129,20 @@ Every image fits the text column and is at most half the screen's height, scaled
 proportion and centred, so a pinned image leaves room for the text scrolling past it. A page's
 stylesheet can change the limit for a section or a styled element.
 
+## Page menu
+
+Every page has a small button in the bottom-right corner, in reach of a thumb, that opens a page
+menu. For now the menu holds a tree of the page's sections (Heading 1 and Heading 2), which marks
+where the reader is and jumps to any of them, so a reader coming back to a lesson can go
+straight to where they left off. On the home page the tree has one entry, for the list of
+lessons. The menu is made of separate blocks, so a search box, related pages and other things
+can join the tree later.
+
+The build makes the tree from the Word headings. The menu works without the page's own script
+and mostly without JavaScript, using the browser's own popover. Choosing a section puts it in
+the address, so sections can be linked to, and opening such a link lands on the section on any
+page, pinned content included.
+
 ## SVG images
 
 SVG images are inlined into the page at build time, so page scripts can reach the parts inside
@@ -218,12 +232,13 @@ says when, and the page's stylesheet says what the state looks like.
 
 Authors check lessons on the page, often on a phone, so a message console on the page shows
 the build's warnings and the runtime's problems together. It is for authors only: shown on a
-local preview or with `?pagedebug` in the address, never to readers. It opens by itself on an
-error, and lists the most serious first. A page whose script couldn't run at all (the runtime
+local preview or with `?pagedebug` in the address, never to readers. It opens by itself on a
+runtime error, and lists the most serious first. A page whose script couldn't run at all (the runtime
 or an import missing, or a syntax error) is reported as that one cause, not its knock-on
-errors. Build messages reach the page only when its `index.json` asks for them
-(`"buildMessages": true`), since they are then public in the page's source. Lesson scripts
-can't read or change the console.
+errors. Build messages are written into every page, because they help explain runtime
+errors, unless its `index.json` has `"buildMessages": false`; they are public in the page's
+source. Lesson scripts
+can't read or change the console. Only one of the console and the page menu is open at a time.
 
 Top-level sections span the full width of the screen, with their content in the text column,
 so a section's background fills the screen.
@@ -246,8 +261,8 @@ The build is a small Node script. A page is rebuilt when a hash of its inputs ch
 docx, css, js and `index.json`, the shared template and filters, the Pandoc version, and the
 versions of Sass and the XML parser. Output
 from pages that have been renamed or removed is deleted. A page skipped as unchanged must still
-report its build warnings: the cache keeps them, and the build prints them again and, with
-`buildMessages`, puts them in the page again.
+report its build warnings: the cache keeps them, and the build prints them again and puts
+them in the page again, unless `buildMessages` is `false`.
 
 Word creates hidden temporary files while editing (`~$*`, `~WRL*.tmp`). These must not trigger
 rebuilds and must not be committed. Watch mode therefore reacts only to `index.json` files and

@@ -6,6 +6,7 @@
   <title>Moving backgrounds</title>
   <link rel="stylesheet" href="../site/site.css">
   <script type="module" src="../site/console.js"></script>
+  <script type="module" src="../site/menu.js"></script>
 <style>
 /* Temporary demo. Each scene's background is set here; the script only moves it. Every
    scene is found by its Word heading style. */
@@ -66,8 +67,38 @@ main :not(section)[data-word-style="Pinned Note"] {
   font-size: 0.85rem;
 }
 </style>
+  <script type="application/json" data-build-messages>
+[]
+</script>
 </head>
 <body>
+<button class="page-menu-button" type="button" popovertarget="Page-Menu" aria-label="Page menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+</button>
+<!-- Each block of the menu is an element of its own, so others can go above or below. -->
+<div class="page-menu" id="Page-Menu" popover>
+<nav class="page-menu-sections" aria-label="Sections of this page">
+<ul>
+<li><a href="#gotcha">Gotcha</a></li>
+<li><a href="#plain-text-1">Plain text 1</a></li>
+<li><a href="#gentle">Gentle</a></li>
+<li><a href="#plain-text-2">Plain text 2</a></li>
+<li><a href="#stronger">Stronger</a></li>
+<li><a href="#plain-text-3">Plain text 3</a></li>
+<li><a href="#pan">Pan</a></li>
+<li><a href="#plain-text-4">Plain text 4</a></li>
+<li><a href="#texture">Texture</a></li>
+<li><a href="#plain-text-5">Plain text 5</a></li>
+<li><a href="#panel">Panel</a></li>
+<li><a href="#plain-text-6">Plain text 6</a></li>
+</ul>
+</nav>
+<div class="page-menu-foot">
+<button class="page-menu-close" type="button" popovertarget="Page-Menu" popovertargetaction="hide" aria-label="Close the page menu">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+</button>
+</div>
+</div>
 <main>
 <!-- The title page fills at least one screen. Its content block is centred within it. -->
 <section class="title-page">
@@ -161,7 +192,7 @@ main :not(section)[data-word-style="Pinned Note"] {
 </section>
 </main>
 <script type="module" src="../site/scroll.js"></script>
-<script type="module" data-lesson-script="animate-demo.js" data-first-line="165">
+<script type="module" data-lesson-script="animate-demo.js" data-first-line="196">
 // Temporary demo of Animate() moving section backgrounds, with a pinned note that drops into a
 // space after one of the scenes. For checking on a phone. Each scene's background is set in
 // animate-demo.scss; this script only moves it.

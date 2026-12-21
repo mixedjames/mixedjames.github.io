@@ -7,8 +7,8 @@
 //
 // On a local preview (localhost, 127.0.0.1, [::1] or a file: page), or anywhere with
 // ?pagedebug or ?scrolldebug in the address, it collects:
-//   - the page's build messages, which the build writes into the page when its index.json
-//     has "buildMessages": true;
+//   - the page's build messages, which the build writes into the page unless its
+//     index.json has "buildMessages": false;
 //   - every error and warning the Page runtime reports (scroll.js hands them over);
 //   - errors nothing caught, and promises rejected with nothing to handle them;
 //   - "broken" messages, when the page's script couldn't run at all: a script that failed to
@@ -42,8 +42,8 @@ const ON =
 const messages = [];
 const byKey = new Map();
 
-// Whether the page carries its build messages ("buildMessages": true in index.json), so an
-// empty list can be told from one that was never captured.
+// Whether the page carries its build messages (it doesn't with "buildMessages": false in
+// index.json), so an empty list can be told from one that was left out.
 let buildMessagesIncluded = false;
 
 // Whether the page's script couldn't run, after which uncaught errors are knock-on effects.

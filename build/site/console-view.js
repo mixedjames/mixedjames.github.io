@@ -5,8 +5,14 @@
 // It sits outside <main>, at the end of <body>, fixed above the page, so lookups and the Sass
 // mixins never find it and it takes no space in the flow.
 //
-// It opens by itself when there is an error, or a page whose script couldn't run. Once the
-// author closes it, it stays closed for the rest of the page load; the button still counts.
+// It opens by itself when there is a runtime error, or a page whose script couldn't run. Build
+// messages and warnings only change the button's count: they help explain a runtime error, but
+// don't interrupt without one. Once the author closes it, it stays closed for the
+// rest of the page load; the button still counts.
+//
+// Only one of this console and the page menu (menu.html) is open at a time: opening either
+// closes the other. Opening the menu counts as the author closing the console. All of that is
+// here, so that the menu, which readers use, knows nothing of the console.
 
 const LABELS = {
   broken: "Didn't run",
@@ -59,10 +65,13 @@ export function start(state) {
   document.body.append(root);
 
   let open = false;
-  let closedByAuthor = false;
+  // The menu may already be open, if the author was quick, since this file loads late.
+  const menu = document.getElementById("Page-Menu");
+  let closedByAuthor = menu.matches(":popover-open");
 
   function setOpen(value) {
     open = value;
+    if (open) menu.hidePopover();
     panel.hidden = !open;
     root.toggleAttribute("data-open", open);
     button.setAttribute("aria-expanded", String(open));
@@ -85,6 +94,12 @@ export function start(state) {
     }
   });
 
+  menu.addEventListener("beforetoggle", (event) => {
+    if (event.newState !== "open") return;
+    if (open) setOpen(false);
+    closedByAuthor = true;
+  });
+
   function render() {
     const { messages } = state;
     // Counted once per kind, repeats included: "2 errors" means two arrived.
@@ -98,7 +113,10 @@ export function start(state) {
     if (broken) text = "Script didn't run";
     else if (errors || warnings) {
       text = [errors && plural(errors, "error"), warnings && plural(warnings, "warning")].filter(Boolean).join(" · ");
-    } else text = "No problems";
+    } else {
+      // Claims no more than the console knows: without build messages, only the page is checked.
+      text = state.buildMessagesIncluded ? "No problems" : "No page problems";
+    }
     button.textContent = text;
     title.textContent = broken || errors || warnings ? `Messages · ${text}` : "Messages";
     root.dataset.worst = broken ? "broken" : errors ? "error" : warnings ? "warning" : "none";
@@ -119,7 +137,7 @@ export function start(state) {
     if (!messages.length) list.append(element("li", "message-console-empty", "Nothing to report."));
 
     note.hidden = state.buildMessagesIncluded;
-    note.textContent = 'Build messages aren\'t included: add "buildMessages": true to index.json.';
+    note.textContent = 'Build messages aren\'t included: index.json has "buildMessages": false.';
 
     if ((broken || errors) && !open && !closedByAuthor) setOpen(true);
   }

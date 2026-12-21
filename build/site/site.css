@@ -116,9 +116,11 @@
   --field-border: var(--rule);
   --image-panel: #fff; /* Word images are often dark artwork on a transparent background. */
 
+  /* Panels over the page: the page menu, and the message console. */
+  --panel-paper: #24221e;
+  --panel-border: #4a463e;
+
   /* The message console, for authors only (console-view.js). */
-  --console-paper: #24221e;
-  --console-border: #4a463e;
   --console-error: #e8836f;
   --console-warning: #d9b75f;
 
@@ -137,8 +139,8 @@
   --field-border: var(--rule);
   --image-panel: transparent;
 
-  --console-paper: #f4f2e6;
-  --console-border: #cfcdbf;
+  --panel-paper: #f4f2e6;
+  --panel-border: #cfcdbf;
   --console-error: #b23a24;
   --console-warning: #8a6a12;
 
@@ -230,9 +232,10 @@ main > :not(section) {
   margin-bottom: 0;
 }
 
+/* Centred, clear of the page menu's button in the bottom-right corner. */
 .scroll-cue {
   position: absolute;
-  right: var(--gutter);
+  left: calc(50% - 1rem);
   bottom: 1.25rem;
   width: 2rem;
   height: 2rem;
@@ -815,12 +818,199 @@ math {
   display: none;
 }
 
+/* Page menu
+
+   A button in the bottom-right corner of the screen, on every page, and the menu it opens
+   (menu.html). Both sit outside <main>, fixed above the page, so they take no space and move
+   nothing. The open menu is a popover, which the browser shows above everything else. */
+
+/* The open menu covers its button, so its close button sits in exactly the same place: tapping
+   the same spot again closes it. 2rem is 44px, the least that is easy to tap. */
+.page-menu-button,
+.page-menu-close {
+  position: fixed;
+  right: var(--gutter);
+  bottom: 1.25rem;
+  width: 2rem;
+  height: 2rem;
+  padding: 0.4rem;
+  border: 1px solid var(--panel-border);
+  border-radius: 50%;
+  background: var(--panel-paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* Slightly see-through, because it can cover the corner of a pin held at the bottom of the
+   screen. Below the message console, whose panel covers this corner on phones. */
+.page-menu-button {
+  z-index: 9999;
+  opacity: 0.85;
+}
+
+.page-menu-button:hover,
+.page-menu-button:focus-visible {
+  opacity: 1;
+}
+
+.page-menu-button:focus-visible,
+.page-menu-close:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.page-menu-button svg,
+.page-menu-close svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+
+/* On phones the menu rises from the bottom of the screen. It scrolls on its own, without
+   scrolling the page behind it. No display here: it would show the menu while it is closed. */
+.page-menu {
+  position: fixed;
+  inset: auto 0 0 0;
+  width: auto;
+  max-width: none;
+  max-height: 75vh;
+  max-height: 75svh;
+  margin: 0;
+  padding: 0.75rem var(--gutter) 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-top: 1px solid var(--panel-border);
+  background: var(--panel-paper);
+  box-shadow: 0 -0.5rem 1.5rem rgb(0 0 0 / 0.4);
+  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1.35;
+  hyphens: manual;
+}
+
+/* The strip along the bottom of the menu that holds the close button. It stays in view, with the
+   sections scrolling behind it, so they never run under the button. */
+.page-menu-foot {
+  position: sticky;
+  bottom: 0;
+  height: 3.75rem;
+  background: var(--panel-paper);
+}
+
+/* A fade over the last entry in view, just above that strip, while menu.js marks the menu as
+   having more below. */
+.page-menu-foot::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100% 0;
+  height: 2.25rem;
+  background: linear-gradient(to top, var(--panel-paper), transparent);
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+
+.page-menu[data-more] .page-menu-foot::before {
+  opacity: 1;
+}
+
+/* On wider screens it is a card in the corner, just outside the button's place. */
+@media (min-width: 40rem) {
+  .page-menu {
+    inset: auto calc(var(--gutter) - 0.5rem) 0.75rem auto;
+    width: 18rem;
+    border: 1px solid var(--panel-border);
+    border-radius: 6px;
+  }
+
+  .page-menu-foot {
+    height: 3rem;
+  }
+}
+
+.page-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each Heading 2 is indented under its Heading 1. */
+.page-menu ul ul {
+  padding-left: 1.25rem;
+  font-size: 0.85rem;
+}
+
+/* The whole row can be tapped, at least 44px high. */
+.page-menu a {
+  position: relative;
+  display: flow-root;
+  padding: 0.45rem 0;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.page-menu ul ul a {
+  padding: 0.5rem 0;
+}
+
+/* The section the reader is in, marked by menu.js, has a bar beside it. The Heading 1 it is
+   under is only brighter than the rest. */
+.page-menu a[aria-current],
+.page-menu .page-menu-parent {
+  color: var(--ink);
+}
+
+.page-menu a[aria-current]::before {
+  content: "";
+  position: absolute;
+  left: -0.5rem;
+  top: 0.55rem;
+  bottom: 0.55rem;
+  width: 2px;
+  background: var(--ink);
+}
+
+.page-menu a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+}
+
+.page-menu a:focus-visible {
+  outline: 1px solid var(--muted);
+}
+
+.page-menu-empty {
+  margin: 0;
+  padding: 0.45rem 0;
+  color: var(--muted);
+}
+
+/* An older browser without popover would show the menu open, at the top of the page. */
+@supports not selector(:popover-open) {
+  .page-menu,
+  .page-menu-button {
+    display: none;
+  }
+}
+
+@media print {
+  .page-menu,
+  .page-menu-button {
+    display: none;
+  }
+}
+
 /* Message console
 
    For authors only: shown on a local preview, or with ?pagedebug in the address, by
    console-view.js, which adds it at the end of <body>, outside <main>. Fixed above the page, so
    it takes no space and moves nothing. The button sits in the bottom-left corner, clear of the
-   scroll cue in the bottom right. */
+   scroll cue in the middle and the page menu's button on the right. */
 
 .message-console {
   /* Messages quote code and file names, so never hyphenated, whatever the page's text is. */
@@ -837,9 +1027,9 @@ math {
   bottom: 1.25rem;
   z-index: 10000;
   padding: 0.3rem 0.7rem;
-  border: 1px solid var(--console-border);
+  border: 1px solid var(--panel-border);
   border-radius: 999px;
-  background: var(--console-paper);
+  background: var(--panel-paper);
   color: var(--muted);
   font: inherit;
   cursor: pointer;
@@ -875,8 +1065,8 @@ math {
   max-height: 60svh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-top: 1px solid var(--console-border);
-  background: var(--console-paper);
+  border-top: 1px solid var(--panel-border);
+  background: var(--panel-paper);
   box-shadow: 0 -0.5rem 1.5rem rgb(0 0 0 / 0.4);
 }
 
@@ -884,7 +1074,7 @@ math {
   .message-console-panel {
     left: var(--gutter);
     bottom: var(--gutter);
-    border: 1px solid var(--console-border);
+    border: 1px solid var(--panel-border);
     border-radius: 6px;
   }
 }
@@ -900,8 +1090,8 @@ math {
   align-items: baseline;
   justify-content: space-between;
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--console-border);
-  background: var(--console-paper);
+  border-bottom: 1px solid var(--panel-border);
+  background: var(--panel-paper);
 }
 
 .message-console-title {
@@ -913,7 +1103,7 @@ math {
 
 .message-console-close {
   padding: 0.15rem 0.5rem;
-  border: 1px solid var(--console-border);
+  border: 1px solid var(--panel-border);
   border-radius: 999px;
   background: none;
   color: var(--muted);
@@ -930,7 +1120,7 @@ math {
 .message-console-item,
 .message-console-empty {
   padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid var(--console-border);
+  border-bottom: 1px solid var(--panel-border);
 }
 
 .message-console-empty {

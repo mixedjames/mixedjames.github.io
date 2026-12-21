@@ -5,6 +5,7 @@
 //              ones: an empty lookup three times, an unknown option, Part() on the refused
 //              SVG, a rejected promise and a typo that throws;
 //   late       warnings at load, then errors thrown while scrolling;
+//   silent     build messages left out ("buildMessages": false) and no runtime problems;
 //   importing  a lesson script importing a file that doesn't exist;
 //   syntax     a lesson script with a syntax error;
 //   and `late` again with site/scroll.js missing.
@@ -18,6 +19,8 @@
 //     warnings, and stays closed once the author closes it;
 //   - each broken case shows exactly one broken message and none of its knock-on errors,
 //     which the browser's console still has;
+//   - build warnings are counted on the button without opening the console, and a page that
+//     leaves build messages out says so and claims only "No page problems";
 //   - off on site.test and with ?pagedebug=off: no console, and console-view.js never fetched;
 //     on with ?pagedebug and ?scrolldebug;
 //   - at all six widths, on every page: no sideways scroll, and no part of the console past the
@@ -59,7 +62,7 @@ const files = { "refused.svg": REFUSED, "good.svg": GOOD };
 const dir = scratchCopy();
 const LESSONS = {
   mistakes: {
-    index: { buildMessages: true, style: "mistakes.scss", date: undefined },
+    index: { style: "mistakes.scss", date: undefined },
     script: `
 Page.Element("Nothing here");
 Page.Element("Nothing here");
@@ -72,7 +75,7 @@ Page.Elemnt("typo");
 `,
   },
   late: {
-    index: { buildMessages: true },
+    index: {},
     script: `
 Page.Element("Nothing here");
 let thrown = 0;
@@ -85,6 +88,7 @@ addEventListener("scroll", () => {
 });
 `,
   },
+  silent: { index: { buildMessages: false }, script: `Page.FirstSection();\n` },
   importing: { index: {}, script: `import "./missing.js";\nPage.Element("Nothing here");\n` },
   syntax: { index: {}, script: `Page.Element("Nothing here");\nconst = 3;\n` },
 };
@@ -144,6 +148,7 @@ function shown(tab) {
       open: root.hasAttribute("data-open"),
       inMain: !!root.closest("main"),
       button: root.querySelector(".message-console-button").textContent,
+      note: !root.querySelector(".message-console-note").hidden,
       items: [...root.querySelectorAll(".message-console-item")].map((item) => ({
         kind: item.dataset.kind,
         build: item.querySelector(".message-console-kind").textContent.includes("build"),
@@ -283,7 +288,29 @@ for (const [address, on] of [
   await context.close();
 }
 
-// 5. Layout, at every width on every page: no sideways scroll, closed or open, and nothing in
+// 5. Build messages by default, and left out. The real non-inferiority lesson has a
+// build warning (no date) and no runtime problems; if that is ever fixed, use another page with only build warnings.
+{
+  const name = "non-inferiority-trials";
+  const records = buildRecordsOf(name);
+  if (!records.some((r) => r.kind === "warning")) fail(`${name}: no build warning any more, so it can't test one alone`);
+  const { tab, context, consoleLines } = await open(LOCAL + url(name));
+  const c = await shown(tab);
+  sameMessages(name, c, consoleLines, records);
+  if (c.open) fail(`${name}: opened by itself for build warnings alone`);
+  if (c.note) fail(`${name}: says build messages aren't included, but they are`);
+  await context.close();
+}
+{
+  const { tab, context } = await open(LOCAL + url("silent"));
+  const c = await shown(tab);
+  if (c.button !== "No page problems") fail(`silent: the button says "${c.button}", expected "No page problems"`);
+  if (!c.note) fail("silent: doesn't say build messages aren't included");
+  if (c.open || c.items.length) fail("silent: should be closed and empty");
+  await context.close();
+}
+
+// 6. Layout, at every width on every page: no sideways scroll, closed or open, and nothing in
 // <main> moved by the console. Read at the top of the page, after the console has drawn.
 const layout = () => {
   const boxes = [...document.querySelectorAll("main *")].map((e) => {

@@ -138,7 +138,12 @@ tried and rejected: it fixes runtime errors but not syntax errors.
 
 ### Build messages
 
-- **Off unless the page asks for it** (**Decided**): a page's `index.json` takes an optional
+- **Changed after review (December 2026): on by default.** The user's reasoning is that build
+  messages are logged because they help explain runtime errors, so they must be there when one
+  happens. Every page now carries them unless its `index.json` has `"buildMessages": false`,
+  and the button on such a page says "No page problems", not "No problems". This replaces the
+  opt-in rule below, and "with the option on" elsewhere in this spec now means "by default".
+- **Originally: off unless the page asked for it:** a page's `index.json` takes an optional
   `"buildMessages": true` (lesson pages and the home page alike). Without it, or with `false`,
   the build captures nothing for the page and the page's HTML is exactly as now. It is a narrow
   debug switch: it governs only build messages in the page, not the console, which still shows
