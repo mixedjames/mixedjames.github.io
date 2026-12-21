@@ -13,6 +13,9 @@ $-- bookmarks have no hyphens, and an inlined SVG's IDs start with svg and a num
 </button>
 <!-- Each block of the menu is an element of its own, so others can go above or below. -->
 <div class="page-menu" id="Page-Menu" popover>
+$-- The way back to the start: the page's title, as plain as the sections' entries (word.lua).
+$-- "#" is always the top of the page, whatever its headings are called.
+<p class="page-menu-start"><a href="#">$if(menutitle)$$menutitle$$else$Back to the start$endif$</a></p>
 <nav class="page-menu-sections" aria-label="Sections of this page">
 $-- pages is set only for the home page, whose one section is its list of lessons. Other
 $-- pages have the tree word.lua made from their headings.

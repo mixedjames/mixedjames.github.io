@@ -190,18 +190,19 @@ form.addEventListener("submit", (event) => {
   input.blur();
 });
 
-// The page menu's link to the list of lessons, which the search view hides. While searching,
-// the link's own jump would go nowhere, so this clears the search first. The home view, at the
-// list, becomes one new history entry, as any link to a section does, so Back returns to the
+// The page menu's links to the start and to the list of lessons, both of which the search view
+// changes or hides. While searching, a link's own jump would stay in the search, so this clears
+// it first. The home view, at that place, becomes one new history entry, as any link to a section does, so Back returns to the
 // search. Opening the link in a new tab is left to the browser.
 document.addEventListener("click", (event) => {
-  if (!event.target.closest('a[href="#lessons"]') || !main.classList.contains("searching")) return;
+  const link = event.target.closest('a[href="#lessons"], a[href="#"]');
+  if (!link || !main.classList.contains("searching")) return;
   if (event.ctrlKey || event.metaKey || event.shiftKey) return;
   event.preventDefault();
   history.pushState(null, "", addressFor(""));
   input.value = "";
   show();
-  location.replace("#lessons"); // The jump itself, in the entry just added.
+  location.replace(link.getAttribute("href")); // The jump itself, in the entry just added.
 });
 
 // Back and Forward between the home view and searches.

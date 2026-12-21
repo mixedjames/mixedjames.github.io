@@ -5,6 +5,7 @@
 //     included, and no Heading 3, nor a heading on the title page;
 //   - an entry is plain: emphasis, subscripts, superscripts and maths stay; styles, links and
 //     pictures go (a picture leaves its alt text), and an SVG in a heading is inlined once;
+//   - the page's title is above the tree, as plain as an entry, and links to the start;
 //   - every entry links to a section, and no ID appears twice;
 //   - a page with no headings, an unnamed heading, and the home page;
 //   - repeat builds are byte-identical.
@@ -66,7 +67,7 @@ addLesson(dir, {
   name: "entries",
   files: { "one.svg": svg("one"), "two.svg": svg("two") },
   markdown: `---
-title: Entries
+title: 'The *whole* [kidney]{custom-style="Key Term"}: H~2~O, a [link](https://example.org) ![and a picture](two.svg)'
 ---
 
 # Plain *slanted* **heavy** H~2~O x^2^ $a+b$
@@ -91,6 +92,7 @@ title: Entries
 `,
 });
 addLesson(dir, { name: "bare", markdown: "---\ntitle: Bare\n---\n\nNo headings here.\n" });
+addLesson(dir, { name: "untitled", markdown: "# Top\n\nText.\n" });
 
 const first = buildCopy(dir);
 check(first.status === 0, "the build succeeds", first.log);
@@ -139,7 +141,13 @@ same(entries.map(([, , inside]) => inside.replace(maths, "MATHS")), [
 check(first.log.includes('warning: content/entries/entries.docx: A heading has no text, so the page menu calls it "Untitled section"'),
   "the build warns about a heading with no text", first.log);
 same([...html.entries.matchAll(/<path id="(svg\d+-\w+)"/g)].map((match) => match[1]),
-  ["svg1-one", "svg2-two", "svg3-two", "svg4-two"], "each SVG is inlined once, numbered by its place in the lesson");
+  ["svg1-two", "svg2-one", "svg3-two", "svg4-two", "svg5-two"], "each SVG is inlined once, numbered by its place in the lesson");
+
+const startOf = (page) => page.match(/<p class="page-menu-start"><a href="#">([\s\S]*?)<\/a><\/p>/)?.[1];
+same(startOf(html.tree), "Tree", "the title is the way back to the start");
+same(startOf(html.entries), "The <em>whole</em> kidney: H<sub>2</sub>O, a link and a picture", "the title is plain in the menu");
+same(startOf(html.untitled), "Back to the start", "a page with no title still has a way back");
+check(startOf(html.home), "the home page has a way back to the start");
 
 same(menuOf(html.bare), '<p class="page-menu-empty">No sections</p>', "a page with no headings says so");
 same(entriesOf(html.home), [[1, "#lessons", "Lessons"]], "the home page has one entry");
@@ -153,7 +161,7 @@ for (const [name, page] of Object.entries(html)) {
     check(new RegExp(`<section[^>]* id="${href.slice(1)}"`).test(markup), `${name}: ${href} is a section`);
   }
   check(markup.split('popovertarget="Page-Menu"').length === 3 && ids.includes("Page-Menu"), `${name}: has the button and the menu`);
-  check(!/data-word-style|data-svg|custom-style|<img|<span/.test(menuOf(page)), `${name}: nothing but plain entries in the menu`);
+  check(!/data-word-style|data-svg|custom-style|<img|<span|<a/.test(startOf(page)) && !/data-word-style|data-svg|custom-style|<img|<span/.test(menuOf(page)), `${name}: nothing but plain entries in the menu`);
   check(markup.indexOf('id="Page-Menu"') < markup.indexOf("<main"), `${name}: the menu is outside <main>`);
   // Every top-level section of the lesson is in the tree, on the real lessons too.
   if (name !== "home") {

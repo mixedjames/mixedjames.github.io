@@ -126,6 +126,7 @@ main [data-page-state~=highlight] {
 </button>
 <!-- Each block of the menu is an element of its own, so others can go above or below. -->
 <div class="page-menu" id="Page-Menu" popover>
+<p class="page-menu-start"><a href="#">The Story So Far…</a></p>
 <nav class="page-menu-sections" aria-label="Sections of this page">
 <ul>
 <li><a href="#the-first-section">The First Section</a></li>
@@ -228,7 +229,7 @@ main [data-page-state~=highlight] {
 </section>
 </main>
 <script type="module" src="../site/scroll.js"></script>
-<script type="module" data-lesson-script="the-story-so-far.js" data-first-line="232">
+<script type="module" data-lesson-script="the-story-so-far.js" data-first-line="233">
 // The section after the full-screen one: the table section, which has no style of its own.
 const tableSection = Page.Section("Full Screen Section Marker").SectionAfter();
 const table = tableSection.Element({ type: "table", index: 0 });

@@ -939,6 +939,13 @@ math {
   list-style: none;
 }
 
+/* The page's title, which goes back to the start, set apart from the sections by a rule. */
+.page-menu-start {
+  margin: 0 0 0.35rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 1px solid var(--panel-border);
+}
+
 /* Each Heading 2 is indented under its Heading 1. */
 .page-menu ul ul {
   padding-left: 1.25rem;

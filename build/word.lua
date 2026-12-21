@@ -318,6 +318,9 @@ end
 -- carries meaning (bold, italics, superscripts, subscripts and maths), is taken out here. A
 -- second copy of a character style, or of an SVG image, would otherwise reach the page, where
 -- scripts and svg.mjs would find it.
+--
+-- The page's title, made plain in the same way, goes in the "menutitle" metadata field: the
+-- menu's way back to the start.
 local SectionTree = {}
 
 local function only_content(el)
@@ -342,6 +345,17 @@ local plain_entry = {
   LineBreak = function()
     return pandoc.Space()
   end,
+}
+
+-- In the title, unlike the tree, Pandoc hasn't already taken out links and notes.
+local plain_title = {
+  Link = only_content,
+  Note = function()
+    return {}
+  end,
+}
+
+local entry_link = {
   -- The entry itself. Pandoc's ID for it, such as toc-the-end, could equal a section's own (a
   -- heading "Toc the end"), and nothing needs it.
   Link = function(el)
@@ -357,7 +371,11 @@ local plain_entry = {
 function SectionTree.Pandoc(doc)
   local tree = pandoc.structure.table_of_contents(doc.blocks, { toc_depth = 2 })
   if #tree.content > 0 then
-    doc.meta.sectiontree = pandoc.MetaBlocks { tree:walk(plain_entry) }
+    doc.meta.sectiontree = pandoc.MetaBlocks { tree:walk(plain_entry):walk(entry_link) }
+  end
+  local title = pandoc.Inlines(doc.meta.title or {}):walk(plain_title):walk(plain_entry)
+  if pandoc.utils.stringify(title) ~= "" then
+    doc.meta.menutitle = pandoc.MetaInlines(title)
   end
   return doc
 end

@@ -72,7 +72,8 @@ npx playwright install chromium
     part of the console off screen, and nothing in `<main>` moved. About 13 seconds.
 - **`page-menu/`** (`specs/page-menu.md`): the page menu, and links to a section.
   - `check.mjs` builds three lessons and checks every page's tree of sections against its
-    headings (custom heading styles, repeated headings and the title page included), that
+    headings (custom heading styles, repeated headings and the title page included), the title
+    above it that goes back to the start, that
     entries hold plain text only, that an SVG in a heading is still inlined once, that no ID
     appears twice, and that repeat builds are identical. About 2 seconds.
   - `browser.mjs` builds the site with five lessons of its own and checks, at six widths, that

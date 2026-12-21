@@ -9,6 +9,7 @@
 //     sideways scroll; every element in <main> is where it is with the menu taken out;
 //   - choosing each entry puts its section where a plain link does, closes the menu, updates
 //     the address and keeps the query; Back returns to the earlier position;
+//   - the title goes back to the start, where nothing is marked;
 //   - Escape, a tap outside and a second tap on the same spot close it, and the keyboard alone
 //     can open it, choose and close it;
 //   - a long tree scrolls inside the menu while the page behind stays still, with a fade at the
@@ -18,6 +19,7 @@
 //     once at the top of the page: either side of every section's threshold, both ways, after
 //     jumps, on the title page and at the bottom; with the menu left open and opened afresh;
 //   - an entry just chosen stays marked until the reader scrolls, even at the end of the page;
+//     opening an entry in a new tab or window marks nothing and leaves the menu open;
 //   - opening a long tree shows the marked entry; nothing on the page changes while idle;
 //   - opening a page at a section lands within 1px of where a link in the page puts it (3px on
 //     a page without a script), for every section of every page, also with slow fonts, and the
@@ -214,8 +216,14 @@ async function checkPage(page, [width, height]) {
     await tab.click(`.page-menu a[href="${href}"]`);
     await settle(tab);
     const now = await state(tab);
-    check(Math.abs(now.y - want) <= 1 && !now.open && now.hash === href && now.search === "?keep=1", `${at}: choosing ${href}`, { want, now });
-    if (href === links.at(-1)) {
+    check(Math.abs(now.y - want) <= 1 && !now.open && now.hash === (href === "#" ? "" : href) && now.search === "?keep=1", `${at}: choosing ${href}`, { want, now });
+    if (href === "#") {
+      await tab.click(BUTTON);
+      const found = await marks(tab);
+      await tab.keyboard.press("Escape");
+      check(now.y === 0 && found.current === "", `${at}: the title goes back to the start, where nothing is marked`, { now, found });
+    }
+    if (href === "#" || href === links.at(-1)) {
       await tab.goBack();
       await settle(tab);
       const back = await state(tab);
@@ -256,7 +264,8 @@ async function checkClosing([width, height]) {
   for (let i = 0; i < 8; i++) { await tab.mouse.wheel(0, 600); await tab.waitForTimeout(40); }
   await tab.waitForTimeout(150);
   const end = await inside();
-  check(end.left < 1 && end.y === 1000, `${at}: the tree scrolls to its end, the page stays still`, end);
+  // Within 1px, as in menu.js, because browsers round the heights.
+  check(end.left <= 1 && end.y === 1000, `${at}: the tree scrolls to its end, the page stays still`, end);
   const last = await tab.evaluate(() => {
     const link = [...document.querySelectorAll(".page-menu a")].at(-1);
     const box = link.getBoundingClientRect();
@@ -274,10 +283,13 @@ async function checkClosing([width, height]) {
   await tab.keyboard.press("Enter");
   check(await isOpen(tab), `${at}: Enter opens it`);
   await tab.keyboard.press("Tab");
+  check((await focused()) === "#", `${at}: Tab goes into the menu, to the title first`, await focused());
+  await tab.keyboard.press("Tab");
   check((await focused()) === "#section-1", `${at}: Tab goes into the menu`, await focused());
   await tab.keyboard.press("Escape");
   check(!(await isOpen(tab)) && (await focused()) === "page-menu-button", `${at}: Escape returns focus to the button`, await focused());
   await tab.keyboard.press("Space");
+  await tab.keyboard.press("Tab");
   await tab.keyboard.press("Tab");
   await tab.keyboard.press("Tab");
   await tab.keyboard.press("Enter");
@@ -384,6 +396,19 @@ async function checkChosen([width, height]) {
     await tab.keyboard.press("Escape");
     return found;
   };
+  // Opened in a new tab or window, an entry changes nothing here: the reader hasn't moved.
+  for (const key of ["ControlOrMeta", "Shift"]) {
+    await tab.click(BUTTON);
+    const opened = tab.context().waitForEvent("page");
+    await tab.click('.page-menu a[href="#end-one"]', { modifiers: [key] });
+    await (await opened).close();
+    const now = { ...(await state(tab)), ...(await marks(tab)) };
+    check(now.open && now.y === 0 && now.hash === "", `${at}: ${key} and a click leaves the menu open and the page still`, now);
+    await tab.keyboard.press("Escape");
+    const found = await markedOnOpening();
+    check(found.current === "", `${at}: ${key} and a click marks nothing`, found);
+    if (await isOpen(tab)) await tab.keyboard.press("Escape");
+  }
   // Three short sections at the end, none of which can reach the top of the screen.
   for (const href of ["#end-one", "#end-two"]) {
     await choose(href);
@@ -573,6 +598,7 @@ async function checkHome([width, height]) {
     await close();
   };
   const lessons = async (tab) => { await tab.click(BUTTON); await tab.click('.page-menu a[href="#lessons"]'); };
+  const start = async (tab) => { await tab.click(BUTTON); await tab.click('.page-menu a[href="#"]'); };
   const type = (word) => async (tab) => { await tab.focus("#search-input"); await tab.keyboard.type(word); };
   const escape = async (tab) => { await tab.focus("#search-input"); await tab.keyboard.press("Escape"); };
   const back = (tab) => tab.goBack();
@@ -597,6 +623,13 @@ async function checkHome([width, height]) {
       ["reloading keeps the search", reload, { address: "?q=demo", added: 3 }],
       ["Lessons after reloading", lessons, { address: "#lessons", atList: true, added: 3 }],
       ["reloading keeps the list", reload, { address: "#lessons", atList: true, added: 3 }],
+    ]),
+    run("to the start", "", [
+      ["typing searches", type("demo"), { address: "?q=demo", added: 1 }],
+      ["the title clears it", start, { address: "", added: 2 }],
+      ["Back returns to the search", back, { address: "?q=demo", added: 2 }],
+      ["Lessons shows the list", lessons, { address: "#lessons", atList: true, added: 2 }],
+      ["the title leaves the list", start, { address: "", added: 3 }],
     ]),
     run("from a shared search", "?q=demo", [
       ["Lessons clears it", lessons, { address: "#lessons", atList: true, added: 1 }],

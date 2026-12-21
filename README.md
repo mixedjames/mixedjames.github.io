@@ -88,14 +88,15 @@ see it.
 
 Every page, the home page included, has a small round button in the bottom-right corner that
 opens the page menu: a list of the page's sections, with the one the reader is in marked.
-Choosing one jumps straight to it. Nothing needs setting up; the build makes the list from the
+Choosing one jumps straight to it. Above the list is the page's title, which goes back to the
+start of the page. Nothing needs setting up; the build makes the list from the
 Word document.
 
 - **What is listed:** every Heading 1 and Heading 2, and headings in styles based on them, with
   each Heading 2 under its Heading 1. Deeper headings and anything on the title page aren't
   listed. A page with no headings says `No sections`. The home page has one entry, for its
-  list of lessons.
-- **What an entry shows:** the heading's words, with bold, italics, superscripts, subscripts and
+  list of lessons, below its title. A page with no title says `Back to the start` instead.
+- **What an entry shows:** the words of the heading, or of the title, with bold, italics, superscripts, subscripts and
   maths kept. Colours, character styles, links and footnotes are left out, and a picture is
   replaced by its alt text. A heading with no words at all is listed as `Untitled section`, and
   the build warns.
@@ -186,7 +187,8 @@ The home page has a search box, which searches every page's title, subtitle and 
 Typing in it switches the page to a search view; clearing it, or pressing Escape, switches
 back. The query is kept in the address (`?q=acid`), so Back, Forward, reloading and shared
 links all return to the same search. Choosing Lessons in the [page menu](#the-page-menu)
-during a search clears it and shows the list. The build writes the search index to `output/search.json`, and the browser searches it
+during a search clears it and shows the list, and choosing the title clears it and goes to the
+start. The build writes the search index to `output/search.json`, and the browser searches it
 with [Fuse.js](https://www.fusejs.io). Without JavaScript, the search box is hidden and the list
 still works.
 

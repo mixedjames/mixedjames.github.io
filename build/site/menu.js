@@ -8,10 +8,11 @@
 const menu = document.getElementById("Page-Menu");
 
 // The link itself does the jump, straight after this, so it works like any other link: the
-// address changes and Back returns the reader to where they were.
+// address changes and Back returns the reader to where they were. A click that opens the link in
+// a new tab or window is left to the browser: the reader hasn't moved, so nothing here changes.
 menu.addEventListener("click", (event) => {
   const link = event.target.closest("a");
-  if (!link) return;
+  if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
   menu.hidePopover?.();
   choose(link);
 });
@@ -28,8 +29,9 @@ menu.addEventListener("click", (event) => {
 
 const PARENT = "page-menu-parent";
 
-// Each entry with its section, in page order.
-const entries = [...menu.querySelectorAll("a")].map((link) => ({
+// Each entry with its section, in page order. The title above them, the way back to the start, is
+// never marked: at the start, the reader is in no section.
+const entries = [...menu.querySelectorAll(".page-menu-sections a")].map((link) => ({
   link,
   section: document.getElementById(decodeURIComponent(link.hash.slice(1))),
 }));
@@ -40,6 +42,10 @@ const entries = [...menu.querySelectorAll("a")].map((link) => ({
 let chosen = null;
 
 function choose(link) {
+  if (!entries.some((entry) => entry.link === link)) {
+    chosen = null;
+    return;
+  }
   const choice = { link, y: null };
   chosen = choice;
   // The jump follows this click, so by the next frame it is done.

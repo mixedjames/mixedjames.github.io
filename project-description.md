@@ -134,7 +134,7 @@ stylesheet can change the limit for a section or a styled element.
 Every page has a small button in the bottom-right corner, in reach of a thumb, that opens a page
 menu. For now the menu holds a tree of the page's sections (Heading 1 and Heading 2), which marks
 where the reader is and jumps to any of them, so a reader coming back to a lesson can go
-straight to where they left off. On the home page the tree has one entry, for the list of
+straight to where they left off. Above the tree, the page's title goes back to the start. On the home page the tree has one entry, for the list of
 lessons. The menu is made of separate blocks, so a search box, related pages and other things
 can join the tree later.
 

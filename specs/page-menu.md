@@ -77,7 +77,8 @@ the title page, without scrolling first.
 
 - **Heading 1 and Heading 2,** including Word styles based on them, with each Heading 2 indented
   under its parent. Always fully shown; no folding yet.
-- **The title page isn't in it.**
+- **The title page isn't in it.** The page's title is above it instead, as the way back to the
+  start (added after the first build; see "As built").
 - **Choosing an entry jumps at once,** with no smooth scrolling, which would race through every
   animation in between.
 - **The address gets the section,** as with any link, so the Back button returns the reader to
@@ -190,7 +191,6 @@ No lesson changes. None has a Heading 2 yet, so test those in scratch lessons.
 - Folding the tree; levels below Heading 2.
 - Remembering where a reader left off between visits.
 - A better scroll hint than the chevron.
-- An entry for going back to the start. The user chose to leave the title page out of the tree.
 - Held pins moving as a phone's address bar shows and hides (an open issue).
 
 ## Testing
@@ -262,3 +262,7 @@ minute.
 - **The current section** is worked out only while the menu is open.
 - **The look:** the full circle, the bar beside the current entry, and a fade at the bottom of a
   long tree while there is more below.
+- **Back to the start,** added afterwards. The user had agreed to it, and this spec wrongly put it
+  out of scope. The page's title, made plain like an entry, sits above the tree with a rule under
+  it, and links to `#`. It is on every page, is never marked, and clears a search on the home
+  page. A page with no title says "Back to the start".
